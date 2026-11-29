@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-accent: var(--accent);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+:root {
+  --brand: #1f4e79;
+  --brand-dark: #163a5a;
+  --accent: #e8a33d;
+}
+
+body {
+  background: #f7f8fa;
+  color: #1c2430;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Shared form styles so every vertical template looks consistent. */
+@utility field-label { @apply mb-1 block text-sm font-medium text-slate-700; }
+@utility field-input {
+  @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20;
+}
+@utility field-error { @apply mt-1 text-sm text-red-700; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-base font-semibold transition disabled:cursor-not-allowed disabled:opacity-60; }
+@utility btn-primary { @apply btn bg-brand text-white hover:bg-brand-dark; }
+@utility btn-secondary { @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50; }
+@utility card { @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7; }
