@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // PGlite ships WASM; keep it out of the server bundle.
   serverExternalPackages: ["@electric-sql/pglite"],
   poweredByHeader: false,
+  // Migrations are read from disk at runtime; make sure they ship with every server function.
+  outputFileTracingIncludes: { "/**": ["./db/migrations/**"] },
   async headers() {
     return [
       {
