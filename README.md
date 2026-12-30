@@ -1,6 +1,16 @@
-# Agency Intake Portal
+# Agency Intake Portal and Lead Hub
 
-A white-label lead-capture site for independent life, annuity and retirement insurance agencies. It's built once and resold: each agency gets its own deployment, and everything specific to that agency lives in one config file.
+A white-label lead-capture site and dashboard for local businesses. It's built once and resold: each business gets its own deployment and database, and everything specific to it lives in one config file.
+
+It comes in three setups, chosen by `features` in the config:
+
+| Setup | Demo config | What it does |
+| --- | --- | --- |
+| Insurance | `demo-agency` | Calculators, secure intake form, booking, client reminders (described first below) |
+| Contractor | `demo-concrete` | Receives leads from the cost estimator widget, replies instantly, tracks won jobs |
+| Septic | `demo-septic` | Service reminder sign-up, due-date board, health department report deadlines |
+
+## Insurance setup
 
 **What a lead sees**
 - **Life insurance calculator** (DIME method) and **retirement income gap calculator**, both labelled "illustrative, not a quote", with an optional "email me my results" form.
@@ -19,6 +29,35 @@ A white-label lead-capture site for independent life, annuity and retirement ins
 - Every lead view, status change and export is written to an audit log.
 - No payment card data is stored anywhere.
 
+## Contractor setup (cost estimator leads)
+
+1. Add the estimator's address to `estimator.allowedOrigins`, exactly as the browser shows it (`https://example.com`, no trailing slash).
+2. List the estimator's project labels in `estimator.projects`. Only these names are quoted in emails and texts. A label that isn't listed is still saved, but messages just say "project".
+3. In the estimator's `config.json`, set `lead.hubEndpoint` to `https://<this deployment>/api/estimator-lead`. It works alongside `lead.endpoint` (Formspree) or instead of it.
+
+What happens with a lead:
+- The owner gets an email, and a text if `messaging.agentAlertSms` is set. The homeowner gets an email with their range, plus a text if they ticked the box. Follow-ups are queued.
+- "Request my exact quote" moves the lead to **Visit requested** and alerts the owner again.
+- Marking a job **Won** queues one review request (`reviews.delayHours`, default 72). Undoing Won cancels it. Everyone who is marked Won is asked, whatever they thought of the job. Don't filter by satisfaction: Google and the FTC both prohibit it.
+- A past customer who asks for a new estimate becomes a new lead again. Their earlier job stays in the report.
+- `ownerReport.monthly: true` emails the owner last month's numbers. The same numbers are at `/agent/report`. Leads added by hand aren't credited to the online tools.
+
+## Septic setup
+
+- Homeowners sign up at `/septic`. The next due date is the last service date plus `septic.intervalMonths` for their system type. If they don't know the date, the system shows "No date" on the board and no reminder goes out until you set one.
+- `/agent/systems` lists what's due. Logging a service moves the due date and starts that visit's health department report deadline (`septic.reportDeadlineDays`). The owner is emailed before the deadline and again if it passes.
+- Each due date is reminded once. Closed customers aren't reminded.
+- **Check the intervals and the report deadline with each county health department before going live.**
+
+## Protection against abuse and mistakes
+
+- Public forms allow 20 submissions an hour per visitor. After `messaging.dailyFormLimit` (100) a day, leads are still saved, but automatic messages pause and the owner is told once.
+- A public form can't change what's on file for an existing person, because it can't prove who is typing. New details are added as a note. Use **Contact details** on the lead page to accept them.
+- Text consent is stored word for word and belongs to one phone number. Changing the number clears it, and a form can't undo a STOP. No number gets more than 3 automated texts a day.
+- Every message is claimed before it's sent, so overlapping runs can't send it twice. Temporary failures are retried up to 4 times.
+- Retries and queued follow-ups go out with the next new lead or the daily job. To send sooner, have any scheduler call `/api/cron` hourly with the `CRON_SECRET`. It's safe to call as often as you like.
+- The daily job runs at 14:00 UTC. For a business outside US Eastern time, check that this falls inside `messaging.smsWindow`, or its texts will wait.
+
 ## Run it locally
 
 ```bash
@@ -29,6 +68,8 @@ npm run seed                      # optional: 3 fictional demo leads
 npm run dev                       # http://localhost:3000  (agent: /agent)
 ```
 
+For the other setups, set `CLIENT_SLUG=demo-concrete` or `demo-septic` in `.env.local`. `CLIENT_SLUG` is read at build time too, so rebuild after changing it.
+
 No database or API keys are needed locally. The app uses PGlite, an embedded Postgres stored in `./.data`. Emails and texts are printed to the console instead of being sent.
 
 ```bash
@@ -36,9 +77,9 @@ npm test          # calculators, encryption, SSN guard, leads + follow-up logic 
 npm run lint      # type-check
 ```
 
-## Onboard a new agency
+## Onboard a new business
 
-1. Copy `config/clients/demo-agency.ts` to `config/clients/<their-slug>.ts` and register it in `config/index.ts`.
+1. Copy the closest demo config in `config/clients/` to `config/clients/<their-slug>.ts` and register it in `config/index.ts`.
 2. Fill in their name, phone, license line, brand colors, booking URL, products, health questions, consents and message templates. **The agency approves every piece of customer-facing copy**, especially the disclaimers and the SMS consent text.
 3. Run `npm test`. The config is validated at startup, so a typo, such as a template referenced but not defined, fails loudly.
 4. Deploy (below) with `CLIENT_SLUG=<their-slug>`.
@@ -59,7 +100,9 @@ config/            per-agency config + zod schema (the only file that changes pe
 lib/calc/          calculator math (pure, unit-tested) + server-side re-computation
 lib/crypto.ts      AES-GCM field encryption, blind index, scrypt passwords
 lib/leads.ts       lead storage (encrypt on write, decrypt on read)
-lib/notify/        follow-up sequence, reminders, Resend + Twilio senders
+lib/notify/        follow-ups, reminders, owner messages and reports, Resend + Twilio senders
+lib/septic.ts      service schedules and report deadlines
+lib/limits.ts      abuse limits for the public forms
 lib/db/            Postgres adapter (postgres.js in prod, PGlite locally) + migration runner
 app/               public pages, /agent dashboard, API routes
 db/migrations/     SQL schema
@@ -67,6 +110,6 @@ db/migrations/     SQL schema
 
 ## Known limits / next steps
 
-- One deployment per agency, by design: each agency's data stays fully separate.
+- One deployment per business, by design: each business's data stays fully separate.
 - Search decrypts leads in memory, which is fine for a small agency's volume (thousands of leads, not millions).
-- Not built yet: inbound SMS (replies and STOP handling beyond Twilio's built-in opt-out), CSV *import* of an existing book, a monthly leads report email for the retainer, multiple agents with roles, and a booking webhook that marks leads "booked" automatically.
+- Not built yet: inbound SMS (replies and STOP handling beyond Twilio's built-in opt-out), CSV *import* of an existing book, multiple agents with roles, and a booking webhook that marks leads "booked" automatically.

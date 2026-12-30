@@ -5,6 +5,7 @@ import { PublicPage } from "@/components/SiteChrome";
 export default function Home() {
   const cfg = getConfig();
   const { life, retirement } = cfg.calculators;
+  const ins = cfg.features.insurance;
   return (
     <PublicPage>
       <section className="max-w-2xl">
@@ -13,6 +14,28 @@ export default function Home() {
         <p className="mt-4 text-lg leading-relaxed text-slate-600">{cfg.copy.heroBody}</p>
       </section>
 
+      {cfg.features.estimator && cfg.estimator?.publicUrl && (
+        <section className="mt-10">
+          <div className="card overflow-hidden p-0 sm:p-0">
+            <iframe src={cfg.estimator.publicUrl} title={`${cfg.agency.name} cost estimator`} className="h-[900px] w-full border-0" loading="lazy" />
+          </div>
+          <p className="mt-3 text-sm text-slate-500">
+            Prefer a full page? <a className="font-medium text-brand underline" href={cfg.estimator.publicUrl}>Open the estimator</a>
+          </p>
+        </section>
+      )}
+
+      {cfg.features.septic && (
+        <section className="card mt-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">{cfg.septic?.signupTitle}</h2>
+            <p className="mt-1 text-slate-600">Tell us about your system once. We&apos;ll remind you before it&apos;s due and file the inspection report for you.</p>
+          </div>
+          <Link href="/septic" className="btn-primary w-full sm:w-auto">Sign up for reminders</Link>
+        </section>
+      )}
+
+      {ins && (
       <section className="mt-10 grid gap-4 sm:grid-cols-2">
         {life.enabled && (
           <ToolCard
@@ -31,7 +54,9 @@ export default function Home() {
           />
         )}
       </section>
+      )}
 
+      {ins && (
       <section className="card mt-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-xl font-bold text-slate-900">Ready to talk options?</h2>
@@ -41,6 +66,14 @@ export default function Home() {
           Get started
         </Link>
       </section>
+      )}
+
+      {!ins && (
+        <section className="mt-6 text-slate-600">
+          Questions? Call <a className="font-semibold text-brand" href={`tel:${cfg.agency.phone.replace(/[^\d+]/g, "")}`}>{cfg.agency.phone}</a> or{" "}
+          <Link className="font-semibold text-brand underline" href="/book">book a time</Link>.
+        </section>
+      )}
     </PublicPage>
   );
 }

@@ -8,7 +8,7 @@ export const metadata = { title: "Life insurance needs calculator" };
 export default function LifePage() {
   const cfg = getConfig();
   const life = cfg.calculators.life;
-  if (!life.enabled) notFound();
+  if (!cfg.features.insurance || !life.enabled) notFound();
   return (
     <PublicPage>
       <h1 className="text-3xl font-bold text-slate-900 sm:text-4xl">How much life insurance do I need?</h1>

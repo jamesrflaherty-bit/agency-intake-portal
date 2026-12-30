@@ -1,4 +1,4 @@
-import { STATUS_LABELS, type LeadStatus } from "@/lib/leads";
+import { statusLabel, type LeadStatus } from "@/lib/leads";
 
 const BADGE: Record<LeadStatus, string> = {
   new: "bg-blue-100 text-blue-800",
@@ -10,5 +10,5 @@ const BADGE: Record<LeadStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: LeadStatus }) {
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE[status]}`}>{STATUS_LABELS[status]}</span>;
+  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE[status]}`}>{statusLabel(status)}</span>;
 }

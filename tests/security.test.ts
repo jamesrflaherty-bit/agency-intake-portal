@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { randomBytes } from "node:crypto";
 import { blindIndex, decrypt, decryptJson, encrypt, encryptJson, hashPassword, verifyPassword } from "@/lib/crypto";
-import { findSsnLikeValues, looksLikeSsn } from "@/lib/ssn-guard";
+import { findSensitiveValues, looksLikeSsn, looksLikeCard } from "@/lib/ssn-guard";
 
 beforeAll(() => {
   process.env.DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
@@ -54,6 +54,13 @@ describe("SSN guard", () => {
   });
 
   it("finds nested SSN-like values with their path", () => {
-    expect(findSsnLikeValues({ notes: "ok", kids: [{ name: "123-45-6789" }] })).toEqual(["kids[0].name"]);
+    expect(findSensitiveValues({ notes: "ok", kids: [{ name: "123-45-6789" }] })).toEqual(["kids[0].name"]);
+  });
+});
+
+describe("card number guard", () => {
+  it("catches card numbers but not phone numbers, prices or sizes", () => {
+    for (const x of ["4242 4242 4242 4242", "pay with 5555555555554444 ok", "3782-822463-10005"]) expect(looksLikeCard(x)).toBe(true);
+    for (const x of ["(330) 555-0142", "$9,800 - $12,500", "40 x 15 ft = 600 sq ft", "4242 4242 4242 4241"]) expect(looksLikeCard(x)).toBe(false);
   });
 });

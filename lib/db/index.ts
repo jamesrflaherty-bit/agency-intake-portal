@@ -84,9 +84,13 @@ export async function transaction<R>(fn: (tx: Pick<Driver, "query">) => Promise<
 
 /** Applies db/migrations/*.sql in filename order, once each. */
 async function migrate(driver: Driver) {
-  await driver.exec(
-    "create table if not exists schema_migrations (id text primary key, applied_at timestamptz not null default now())",
-  );
+  // Several server instances can start at once after a deploy. The lock makes them take turns;
+  // each one re-checks after waiting, so a migration only ever runs once.
+  const lock = "select pg_advisory_xact_lock(727274)";
+  await driver.transaction(async (tx) => {
+    await tx.query(lock);
+    await tx.query("create table if not exists schema_migrations (id text primary key, applied_at timestamptz not null default now())");
+  });
   const dir = path.join(process.cwd(), "db", "migrations");
   const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
   const done = new Set((await driver.query<{ id: string }>("select id from schema_migrations")).map((r) => r.id));
@@ -94,6 +98,8 @@ async function migrate(driver: Driver) {
     if (done.has(file)) continue;
     const sql = await readFile(path.join(dir, file), "utf8");
     await driver.transaction(async (tx) => {
+      await tx.query(lock);
+      if ((await tx.query("select id from schema_migrations where id = $1", [file])).length) return;
       for (const stmt of splitStatements(sql)) await tx.query(stmt);
       await tx.query("insert into schema_migrations (id) values ($1)", [file]);
     });

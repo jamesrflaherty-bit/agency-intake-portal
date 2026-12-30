@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getConfig } from "@/config";
-import { LEAD_STATUSES, SOURCE_LABELS, STATUS_LABELS, listLeads, statusCounts, type LeadStatus } from "@/lib/leads";
-import { formatDate, formatPhone } from "@/lib/format";
+import { LEAD_STATUSES, SOURCE_LABELS, statusLabel, listLeads, statusCounts, type LeadStatus } from "@/lib/leads";
+import { formatDate, formatPhone, usd } from "@/lib/format";
 import { addLeadAction } from "./actions";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -33,13 +33,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm" aria-label="Filter by status">
         <Tab href={tab()} active={!status} label="All" count={total} />
         {LEAD_STATUSES.map((s) => (
-          <Tab key={s} href={tab(s)} active={status === s} label={STATUS_LABELS[s]} count={counts[s] ?? 0} />
+          <Tab key={s} href={tab(s)} active={status === s} label={statusLabel(s)} count={counts[s] ?? 0} />
         ))}
       </nav>
 
       {leads.length === 0 ? (
         <div className="card text-center text-slate-600">
-          {total === 0 ? "No leads yet. Share your calculator links to get started." : "No leads match this filter."}
+          {total === 0
+            ? cfg.features.estimator
+              ? "No leads yet. Share your estimator link or add it to your website to get started."
+              : cfg.features.septic
+                ? "No sign-ups yet. Share your reminder sign-up page (/septic) or add existing customers below."
+                : "No leads yet. Share your calculator links to get started."
+            : "No leads match this filter."}
         </div>
       ) : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -53,7 +59,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   </p>
                   <p className="text-sm text-slate-500">{l.email}{l.phone && ` · ${formatPhone(l.phone)}`}</p>
                 </div>
-                <p className="text-sm text-slate-600">{SOURCE_LABELS[l.source]}{l.interests.length > 0 && ` · ${l.interests.map((i) => productLabel[i] ?? i).join(", ")}`}</p>
+                <p className="text-sm text-slate-600">
+                  {SOURCE_LABELS[l.source]}
+                  {l.interests.length > 0 && ` · ${l.interests.map((i) => productLabel[i] ?? i).join(", ")}`}
+                  {l.estimates.length > 0 && (() => {
+                    const e = l.estimates[l.estimates.length - 1];
+                    return ` · ${e.project} ${usd(e.low)}–${usd(e.high)}`;
+                  })()}
+                </p>
                 <p><StatusBadge status={l.status} /></p>
                 <p className="text-sm text-slate-500 sm:text-right">{formatDate(l.createdAt, cfg.agency.timezone)}</p>
               </Link>
@@ -63,10 +76,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
 
       <details className="card">
-        <summary className="cursor-pointer font-semibold text-slate-900">+ Add a lead or existing client</summary>
+        <summary className="cursor-pointer font-semibold text-slate-900">+ Add a lead{cfg.features.insurance && " or existing client"}</summary>
         <p className="mt-2 text-sm text-slate-600">
-          Add clients from your book to get annual review and policy anniversary reminders. Contacts you add here only get email (no SMS consent on file),
-          and don&apos;t get the new-lead follow-up sequence.
+          {cfg.features.insurance
+            ? "Add clients from your book to get annual review and policy anniversary reminders. "
+            : "Add phone or walk-in leads so everything is in one place. "}
+          Contacts you add here only get email (no SMS consent on file), and don&apos;t get the new-lead follow-up sequence.
+          {cfg.features.septic && " To add an existing septic customer with their system, use the systems board."}
         </p>
         {sp.error && <p className="field-error">{sp.error}</p>}
         <form action={addLeadAction} className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -77,12 +93,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <label className="field-label">
             Status
             <select name="status" defaultValue="client" className="field-input mt-1 font-normal">
-              {LEAD_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+              {LEAD_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
             </select>
           </label>
           <span />
-          <Input name="reviewDate" label="Annual review date" type="date" />
-          <Input name="policyAnniversary" label="Policy anniversary" type="date" />
+          {cfg.features.insurance && (
+            <>
+              <Input name="reviewDate" label="Annual review date" type="date" />
+              <Input name="policyAnniversary" label="Policy anniversary" type="date" />
+            </>
+          )}
           <div className="sm:col-span-2"><button className="btn-primary">Add</button></div>
         </form>
       </details>

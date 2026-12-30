@@ -19,7 +19,7 @@ const b = await upsertLead({
   lastName: "Reyes",
   email: "morgan.demo@example.com",
   phone: "3305550177",
-  smsConsent: true,
+  smsConsentText: "Demo consent wording",
   interests: ["term_life"],
   intake: {
     contact: { dateOfBirth: "1988-04-12", state: "OH", zip: "44281", contactPreference: "text" },

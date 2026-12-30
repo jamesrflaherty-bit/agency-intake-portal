@@ -8,7 +8,7 @@ export const metadata = { title: "Retirement income gap calculator" };
 export default function RetirementPage() {
   const cfg = getConfig();
   const ret = cfg.calculators.retirement;
-  if (!ret.enabled) notFound();
+  if (!cfg.features.insurance || !ret.enabled) notFound();
   return (
     <PublicPage>
       <h1 className="text-3xl font-bold text-slate-900 sm:text-4xl">Will my savings last in retirement?</h1>

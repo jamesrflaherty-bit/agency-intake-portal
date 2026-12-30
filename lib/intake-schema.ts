@@ -135,3 +135,31 @@ export const calculatorLeadSchema = z.object({
   website: z.string().max(0).optional().default(""),
 });
 export type CalculatorLead = z.infer<typeof calculatorLeadSchema>;
+
+/** What the cost estimator widget posts to /api/estimator-lead. */
+export const estimatorLeadSchema = z.object({
+  kind: z.enum(["estimate", "visit"]),
+  contact: z.object({
+    name: shortText(120).min(1, "Name is required"),
+    email: z.email("Enter a valid email").max(200),
+    phone: phoneSchema,
+    address: shortText(200).optional().default(""),
+    zip: z.union([z.literal(""), z.string().regex(/^\d{5}$/, "5-digit ZIP")]).optional().default(""),
+  }),
+  smsConsent: z.boolean().default(false),
+  /** The consent wording the homeowner saw, kept with the lead as the consent record. */
+  smsConsentText: shortText(600).optional().default(""),
+  estimate: z.object({
+    ref: z.string().regex(/^[A-Za-z0-9-]{1,40}$/),
+    project: shortText(80).min(1),
+    low: z.number().min(0).max(10_000_000),
+    high: z.number().min(0).max(10_000_000),
+    summary: shortText(8000).optional().default(""),
+    timeline: shortText(80).optional().default(""),
+    outsideServiceArea: z.boolean().optional().default(false),
+  }).refine((e) => e.high >= e.low, { message: "Range is backwards", path: ["high"] }),
+  pageUrl: z.union([z.literal(""), z.url().max(500)]).optional().default(""),
+  /** Honeypot: anything here means a bot. Accepted silently (200) so bots learn nothing. */
+  website: z.string().max(500).optional().default(""),
+});
+export type EstimatorLead = z.infer<typeof estimatorLeadSchema>;

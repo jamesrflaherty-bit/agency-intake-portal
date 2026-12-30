@@ -5,7 +5,24 @@
  * SMS note: US carriers require A2P 10DLC registration before a business can send
  * automated texts through Twilio. Approval can take 1-3 weeks; start it early.
  */
-export type SendResult = { status: "sent" | "logged" | "failed"; detail?: string };
+export type SendResult = { status: "sent" | "logged" | "failed"; detail?: string; retryable?: boolean };
+
+/** Provider errors can quote the recipient back, so only the status and error code are kept. */
+async function httpFailure(name: string, res: Response): Promise<SendResult> {
+  const body = (await res.json().catch(() => ({}))) as { code?: unknown; name?: unknown };
+  const code = [body.code, body.name].find((c) => typeof c === "number" || (typeof c === "string" && /^[\w-]{1,60}$/.test(c)));
+  return { status: "failed", detail: `${name} ${res.status}${code ? ` (${code})` : ""}`, retryable: res.status === 429 || res.status >= 500 };
+}
+
+function networkFailure(name: string, err: unknown): SendResult {
+  return { status: "failed", detail: `${name}: ${err instanceof Error ? err.name : "network error"}`, retryable: true };
+}
+
+/** When to try again after a temporary failure, or null to give up. Five tries: 10m, 30m, 90m, 4.5h apart. */
+export function retryAt(result: SendResult, attempts: number, now: Date): Date | null {
+  if (result.status !== "failed" || !result.retryable || attempts >= 5) return null;
+  return new Date(now.getTime() + 10 * 60_000 * 3 ** (attempts - 1));
+}
 
 export async function sendEmail(msg: {
   to: string;
@@ -15,10 +32,11 @@ export async function sendEmail(msg: {
   /** RFC 8058 one-click endpoint (must accept POST). */
   oneClickUnsubscribeUrl?: string;
 }): Promise<SendResult> {
+  msg = { ...msg, subject: msg.subject.replace(/\s+/g, " ").trim().slice(0, 200) };
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!key || !from) {
-    console.info(`[email:logged] to=${redact(msg.to)} subject="${msg.subject}"`);
+    console.info(`[email:logged] to=${redact(msg.to)} subject-chars=${msg.subject.length}`);
     return { status: "logged", detail: "RESEND_API_KEY / EMAIL_FROM not set" };
   }
   const headers: Record<string, string> = {};
@@ -33,11 +51,11 @@ export async function sendEmail(msg: {
       body: JSON.stringify({ from, to: [msg.to], subject: msg.subject, text: msg.text, reply_to: msg.replyTo, headers }),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) return { status: "failed", detail: `Resend ${res.status}: ${(await res.text()).slice(0, 300)}` };
+    if (!res.ok) return httpFailure("Resend", res);
     const body = (await res.json()) as { id?: string };
     return { status: "sent", detail: body.id };
   } catch (err) {
-    return { status: "failed", detail: String(err).slice(0, 300) };
+    return networkFailure("Resend", err);
   }
 }
 
@@ -61,11 +79,11 @@ export async function sendSms(msg: { to: string; body: string }): Promise<SendRe
       body: form,
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) return { status: "failed", detail: `Twilio ${res.status}: ${(await res.text()).slice(0, 300)}` };
+    if (!res.ok) return httpFailure("Twilio", res);
     const body = (await res.json()) as { sid?: string };
     return { status: "sent", detail: body.sid };
   } catch (err) {
-    return { status: "failed", detail: String(err).slice(0, 300) };
+    return networkFailure("Twilio", err);
   }
 }
 

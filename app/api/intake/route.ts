@@ -2,11 +2,13 @@ import { after } from "next/server";
 import { getConfig } from "@/config";
 import { intakeSchema } from "@/lib/intake-schema";
 import { getLead, upsertLead } from "@/lib/leads";
-import { alertAgent, dispatchDue, enqueueNewLeadSequence } from "@/lib/notify/nurture";
-import { findSsnLikeValues } from "@/lib/ssn-guard";
+import { visitorWithinLimit } from "@/lib/limits";
+import { alertAgent, automaticSendsAllowed, dispatchDue, enqueueNewLeadSequence } from "@/lib/notify/nurture";
+import { findSensitiveValues } from "@/lib/ssn-guard";
 import { json, readJson, sameOrigin } from "@/lib/http";
 
 export async function POST(req: Request) {
+  if (!getConfig().features.insurance) return json({ error: "Not enabled" }, 404);
   if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
   let body: unknown;
   try {
@@ -28,9 +30,11 @@ export async function POST(req: Request) {
   const { contact, website: _hp, leadToken: _lt, ...rest } = data;
   void _hp;
   void _lt;
-  if (findSsnLikeValues(rest).length) {
+  if (findSensitiveValues(rest).length) {
     return json({ error: "Please remove anything that looks like a Social Security number. We never need it online." }, 400);
   }
+
+  if (!(await visitorWithinLimit(req))) return json({ error: "Too many requests. Please try again later or call us." }, 429);
 
   const smsConsent = contact.smsConsent;
   const intake = {
@@ -49,13 +53,13 @@ export async function POST(req: Request) {
     },
   };
 
-  const { id } = await upsertLead({
+  const { id, reopened } = await upsertLead({
     source: "intake",
     firstName: contact.firstName,
     lastName: contact.lastName,
     email: contact.email,
     phone: contact.phone,
-    smsConsent,
+    smsConsentText: smsConsent ? cfg.copy.smsConsent : undefined,
     interests: rest.goals.interests,
     intake,
   });
@@ -65,8 +69,11 @@ export async function POST(req: Request) {
     if (!lead) return;
     // Also for returning calculator leads: picks up the welcome email they skipped and any SMS
     // steps they just consented to. Dedupe keys stop anything being queued twice.
-    await enqueueNewLeadSequence(id, new Date(), cfg);
-    await alertAgent(lead, cfg);
+    const now = new Date();
+    if (await automaticSendsAllowed(cfg, now)) {
+      await enqueueNewLeadSequence(id, now, cfg, { cycle: reopened ? now.toISOString().slice(0, 10) : undefined });
+      await alertAgent(lead, cfg, now.toISOString());
+    }
     await dispatchDue(new Date(), cfg);
   });
 

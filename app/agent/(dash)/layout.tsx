@@ -23,6 +23,9 @@ export default async function AgentLayout({ children }: { children: React.ReactN
             {cfg.agency.name} <span className="font-normal opacity-80">· Leads</span>
           </Link>
           <div className="flex items-center gap-4 text-sm">
+            <Link href="/agent" className="underline-offset-2 hover:underline">Leads</Link>
+            {cfg.features.septic && <Link href="/agent/systems" className="underline-offset-2 hover:underline">Systems</Link>}
+            <Link href="/agent/report" className="underline-offset-2 hover:underline">Report</Link>
             <a href="/agent/export" className="hidden underline-offset-2 hover:underline sm:inline">Export CSV</a>
             <span className="hidden opacity-80 sm:inline">{agent.name}</span>
             <form action={signOut}>

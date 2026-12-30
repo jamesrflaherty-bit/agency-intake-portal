@@ -18,3 +18,21 @@ export async function readJson(req: Request, maxBytes = 64_000): Promise<unknown
   if (text.length > maxBytes) throw new Error("Payload too large");
   return JSON.parse(text);
 }
+
+/**
+ * CORS for endpoints that other sites (the estimator widget) post to.
+ * Returns the headers to send when the request's Origin is on the allowlist, or null.
+ */
+export function corsHeaders(req: Request, allowed: string[]): Record<string, string> | null {
+  const origin = req.headers.get("origin");
+  if (!origin) return null;
+  const norm = (u: string) => u.replace(/\/$/, "").toLowerCase();
+  if (!allowed.map(norm).includes(norm(origin))) return null;
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "600",
+    Vary: "Origin",
+  };
+}

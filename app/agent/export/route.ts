@@ -1,5 +1,5 @@
 import { currentAgent } from "@/lib/auth";
-import { audit, listLeads, SOURCE_LABELS, STATUS_LABELS } from "@/lib/leads";
+import { audit, listLeads, SOURCE_LABELS, statusLabel } from "@/lib/leads";
 import { csvCell } from "@/lib/csv";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export async function GET() {
     const goals = (l.intake?.goals ?? {}) as { timeline?: string; desiredCoverage?: number | null; monthlyBudget?: number | null };
     return [
       l.createdAt.toISOString(),
-      STATUS_LABELS[l.status],
+      statusLabel(l.status),
       SOURCE_LABELS[l.source],
       l.firstName,
       l.lastName,

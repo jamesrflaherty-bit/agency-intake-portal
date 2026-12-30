@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { getConfig } from "@/config";
 import { PublicPage } from "@/components/SiteChrome";
 import { IntakeForm } from "./IntakeForm";
@@ -6,6 +7,7 @@ export const metadata = { title: "Get started" };
 
 export default function IntakePage() {
   const cfg = getConfig();
+  if (!cfg.features.insurance) notFound();
   return (
     <PublicPage>
       <div className="mx-auto max-w-2xl">

@@ -35,11 +35,11 @@ describe("leads", () => {
       lastName: "Smith",
       email: "dana@example.com ",
       phone: "3305550100",
-      smsConsent: true,
+      smsConsentText: "Yes, text me.",
       interests: ["term_life"],
       intake: { goals: { timeline: "asap" } },
     });
-    expect(b).toEqual({ id: a.id, isNew: false });
+    expect(b).toEqual({ id: a.id, isNew: false, reopened: false });
 
     const lead = await leads.getLead(a.id);
     expect(lead?.lastName).toBe("Smith");
@@ -78,7 +78,7 @@ describe("leads", () => {
 
 describe("follow-up messages", () => {
   it("queues the sequence once, sends what's due and stops when booked", async () => {
-    const { id } = await leads.upsertLead({ source: "intake", firstName: "Sam", email: "sam@example.com", phone: "3305550101", smsConsent: true });
+    const { id } = await leads.upsertLead({ source: "intake", firstName: "Sam", email: "sam@example.com", phone: "3305550101", smsConsentText: "Yes, text me." });
     const start = new Date("2026-12-01T15:00:00Z"); // 10am Eastern
     await nurture.enqueueNewLeadSequence(id, start, cfg);
     await nurture.enqueueNewLeadSequence(id, start, cfg); // idempotent
@@ -96,7 +96,7 @@ describe("follow-up messages", () => {
   });
 
   it("defers SMS outside the quiet-hours window", async () => {
-    const { id } = await leads.upsertLead({ source: "intake", firstName: "Lee", email: "lee@example.com", phone: "3305550102", smsConsent: true });
+    const { id } = await leads.upsertLead({ source: "intake", firstName: "Lee", email: "lee@example.com", phone: "3305550102", smsConsentText: "Yes, text me." });
     const night = new Date("2026-12-02T04:00:00Z"); // 11pm Eastern
     await nurture.enqueueNewLeadSequence(id, night, cfg);
     const r = await nurture.dispatchDue(night, cfg);

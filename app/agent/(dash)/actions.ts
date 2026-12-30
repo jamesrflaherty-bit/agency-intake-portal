@@ -4,28 +4,35 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAgent } from "@/lib/auth";
-import { addNote, audit, LEAD_STATUSES, setOptOut, updateLead, upsertLead } from "@/lib/leads";
+import { addNote, audit, LEAD_STATUSES, setOptOut, updateContact, updateLead, upsertLead } from "@/lib/leads";
+import { dispatchDue, enqueueReviewRequest } from "@/lib/notify/nurture";
+import { getConfig } from "@/config";
 import { phoneSchema } from "@/lib/intake-schema";
-import { looksLikeSsn } from "@/lib/ssn-guard";
+import { looksSensitive } from "@/lib/ssn-guard";
 
 const id = z.uuid();
-const date = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
+const date = z.union([z.literal(""), z.iso.date()]);
 
 export async function updateStatusAction(formData: FormData) {
   const agent = await requireAgent();
   const leadId = id.parse(formData.get("leadId"));
   const status = z.enum(LEAD_STATUSES).parse(formData.get("status"));
-  await updateLead(leadId, { status });
+  const { newlyWon } = await updateLead(leadId, { status });
   await audit(agent.id, `status:${status}`, leadId);
+  // Newly won: queue the review request (sent after config.reviews.delayHours, once per lead).
+  if (newlyWon && (await enqueueReviewRequest(leadId))) await dispatchDue(new Date(), getConfig());
   revalidatePath(`/agent/leads/${leadId}`);
 }
 
 export async function updateDatesAction(formData: FormData) {
   const agent = await requireAgent();
   const leadId = id.parse(formData.get("leadId"));
+  const jobValueRaw = String(formData.get("jobValue") ?? "").replace(/[$,\s]/g, "");
+  const jobValue = formData.has("jobValue") ? (jobValueRaw ? z.coerce.number().min(0).max(100_000_000).parse(jobValueRaw) : null) : undefined;
   await updateLead(leadId, {
-    reviewDate: date.parse(formData.get("reviewDate") ?? "") || null,
-    policyAnniversary: date.parse(formData.get("policyAnniversary") ?? "") || null,
+    reviewDate: formData.has("reviewDate") ? date.parse(formData.get("reviewDate") ?? "") || null : undefined,
+    policyAnniversary: formData.has("policyAnniversary") ? date.parse(formData.get("policyAnniversary") ?? "") || null : undefined,
+    jobValue,
   });
   await audit(agent.id, "updated_dates", leadId);
   revalidatePath(`/agent/leads/${leadId}`);
@@ -35,8 +42,25 @@ export async function addNoteAction(formData: FormData) {
   const agent = await requireAgent();
   const leadId = id.parse(formData.get("leadId"));
   const body = z.string().trim().min(1).max(4000).parse(formData.get("body"));
-  if (looksLikeSsn(body)) redirect(`/agent/leads/${leadId}?error=${encodeURIComponent("Notes can't contain Social Security numbers.")}`);
+  if (looksSensitive(body)) redirect(`/agent/leads/${leadId}?error=${encodeURIComponent("Notes can't contain Social Security or card numbers.")}`);
   await addNote(leadId, agent.id, body);
+  revalidatePath(`/agent/leads/${leadId}`);
+}
+
+export async function updateContactAction(formData: FormData) {
+  const agent = await requireAgent();
+  const leadId = id.parse(formData.get("leadId"));
+  const parsed = z
+    .object({
+      firstName: z.string().trim().min(1, "First name is required").max(60),
+      lastName: z.string().trim().max(120),
+      phone: z.union([z.literal(""), phoneSchema]),
+      address: z.string().trim().max(210),
+    })
+    .safeParse(Object.fromEntries(["firstName", "lastName", "phone", "address"].map((k) => [k, formData.get(k) ?? ""])));
+  if (!parsed.success) redirect(`/agent/leads/${leadId}?error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Invalid")}`);
+  await updateContact(leadId, parsed.data);
+  await audit(agent.id, "updated_contact", leadId);
   revalidatePath(`/agent/leads/${leadId}`);
 }
 
@@ -65,8 +89,8 @@ export async function addLeadAction(formData: FormData) {
   if (!parsed.success) redirect(`/agent?error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Invalid")}`);
   const d = parsed.data;
   // Agent-entered contacts never get SMS: there's no recorded consent.
-  const { id: leadId } = await upsertLead({ source: "manual", firstName: d.firstName, lastName: d.lastName || undefined, email: d.email, phone: d.phone || undefined });
-  await updateLead(leadId, { status: d.status, reviewDate: d.reviewDate || null, policyAnniversary: d.policyAnniversary || null });
+  const { id: leadId } = await upsertLead({ source: "manual", firstName: d.firstName, lastName: d.lastName || undefined, email: d.email, phone: d.phone || undefined, trusted: true });
+  await updateLead(leadId, { status: d.status, reviewDate: d.reviewDate || null, policyAnniversary: d.policyAnniversary || null }, { countWin: false });
   await audit(agent.id, "added_lead", leadId);
   redirect(`/agent/leads/${leadId}`);
 }

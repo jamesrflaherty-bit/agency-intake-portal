@@ -2,11 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getConfig } from "@/config";
 import { requireAgent } from "@/lib/auth";
-import { audit, getLead, LEAD_STATUSES, listNotes, SOURCE_LABELS, STATUS_LABELS } from "@/lib/leads";
+import { audit, getLead, LEAD_STATUSES, listConsents, listNotes, SOURCE_LABELS, statusLabel } from "@/lib/leads";
 import { listMessages } from "@/lib/notify/nurture";
 import { formatDate, formatDateTime, formatPhone, usd } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
-import { addNoteAction, stopMessagesAction, updateDatesAction, updateStatusAction } from "../../actions";
+import { addNoteAction, stopMessagesAction, updateContactAction, updateDatesAction, updateStatusAction } from "../../actions";
+import { systemsForLead, SYSTEM_LABELS, prettyDate } from "@/lib/septic";
 
 type Intake = {
   contact?: { dateOfBirth?: string; state?: string; zip?: string; contactPreference?: string };
@@ -37,8 +38,13 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const lead = await getLead(id);
   if (!lead) notFound();
   await audit(agent.id, "viewed_lead", lead.id);
-  const [notes, messages] = await Promise.all([listNotes(lead.id), listMessages(lead.id)]);
   const cfg = getConfig();
+  const [notes, messages, consents, systems] = await Promise.all([
+    listNotes(lead.id),
+    listMessages(lead.id),
+    listConsents(lead.id),
+    cfg.features.septic ? systemsForLead(lead.id) : Promise.resolve([]),
+  ]);
   const tz = cfg.agency.timezone;
   const intake = (lead.intake ?? {}) as Intake;
   const productLabel = Object.fromEntries(cfg.products.map((p) => [p.id, p.label]));
@@ -59,13 +65,14 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             {lead.phone && lead.smsConsent && <a className="btn-secondary px-3 py-2 text-sm" href={`sms:+1${lead.phone}`}>Text</a>}
             <a className="btn-secondary px-3 py-2 text-sm" href={`mailto:${lead.email}`}>Email {lead.email}</a>
           </div>
+          {lead.address && <p className="mt-2 text-sm text-slate-600">{lead.address}</p>}
         </div>
         <form key={lead.status} action={updateStatusAction} className="flex items-end gap-2">
           <input type="hidden" name="leadId" value={lead.id} />
           <label className="field-label">
             Status <StatusBadge status={lead.status} />
             <select name="status" defaultValue={lead.status} className="field-input mt-1 font-normal">
-              {LEAD_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+              {LEAD_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
             </select>
           </label>
           <button className="btn-primary px-4 py-2.5">Save</button>
@@ -74,7 +81,46 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
-          {!lead.intake && (
+          {lead.estimates.length > 0 && (
+            <Section title="Estimator">
+              {[...lead.estimates].reverse().map((e, i) => (
+                <div key={`${e.ref}-${i}`} className="border-b border-slate-100 py-3 first:pt-0 last:border-0">
+                  <p className="font-semibold text-slate-900">
+                    {e.kind === "visit" ? "Requested an on-site visit · " : ""}
+                    {e.project}: {usd(e.low)}–{usd(e.high)}
+                    {e.outsideServiceArea && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">Outside service area</span>}
+                  </p>
+                  <p className="text-sm text-slate-500">
+                    Ref {e.ref} · {formatDateTime(e.at, tz)}{e.timeline ? ` · Timeline: ${e.timeline}` : ""}{e.zip ? ` · ZIP ${e.zip}` : ""}
+                  </p>
+                  {e.summary && i === 0 && (
+                    <details className="mt-2" open>
+                      <summary className="cursor-pointer text-sm font-medium text-brand">What they chose</summary>
+                      <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{e.summary}</pre>
+                    </details>
+                  )}
+                </div>
+              ))}
+            </Section>
+          )}
+
+          {systems.length > 0 && (
+            <Section title="Septic system">
+              {systems.map((sy) => (
+                <div key={sy.id} className="border-b border-slate-100 py-2 last:border-0">
+                  <Row k="Type" v={SYSTEM_LABELS[sy.systemType]} />
+                  <Row k="Address" v={`${sy.address || "—"}${sy.county ? ` (${sy.county} County)` : ""}`} />
+                  <Row k="Service every" v={`${sy.intervalMonths} months`} />
+                  <Row k="Last service" v={sy.lastServiceDate ? prettyDate(sy.lastServiceDate) : "Unknown"} />
+                  <Row k="Next due" v={sy.nextDueDate ? prettyDate(sy.nextDueDate) : "—"} />
+                  {sy.openReports.map((r) => <Row key={r.id} k="Health dept. report" v={`Not filed yet. Due ${prettyDate(r.dueDate)}`} />)}
+                  <Link href="/agent/systems" className="mt-2 inline-block text-sm font-medium text-brand hover:underline">Open the systems board →</Link>
+                </div>
+              ))}
+            </Section>
+          )}
+
+          {cfg.features.insurance && !lead.intake && lead.calc.length > 0 && (
             <div className="card text-slate-600">No intake form yet. They used a calculator. Send them to <code className="rounded bg-slate-100 px-1">/intake</code> or call.</div>
           )}
 
@@ -168,12 +214,47 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               {notes.map((n) => (
                 <li key={n.id} className="rounded-lg bg-slate-50 p-3 text-sm">
                   <p className="whitespace-pre-wrap text-slate-800">{n.body}</p>
-                  <p className="mt-1 text-xs text-slate-500">{n.agentName ?? "Agent"} · {formatDateTime(n.createdAt, tz)}</p>
+                  <p className="mt-1 text-xs text-slate-500">{n.agentName ?? "Automatic"} · {formatDateTime(n.createdAt, tz)}</p>
                 </li>
               ))}
             </ul>
           </Section>
 
+          <Section title="Contact details">
+            <details>
+              <summary className="cursor-pointer text-sm font-medium text-brand">Edit name, phone or address</summary>
+              <form key={`${lead.firstName}|${lead.lastName}|${lead.phone}|${lead.address}`} action={updateContactAction} className="mt-3 space-y-3">
+                <input type="hidden" name="leadId" value={lead.id} />
+                {([["firstName", "First name", lead.firstName], ["lastName", "Last name", lead.lastName], ["phone", "Phone", lead.phone], ["address", "Address", lead.address]] as const).map(([name, label, value]) => (
+                  <label key={name} className="field-label">
+                    {label}
+                    <input name={name} type={name === "phone" ? "tel" : "text"} defaultValue={value} required={name === "firstName"} className="field-input mt-1 font-normal" />
+                  </label>
+                ))}
+                <p className="text-xs text-slate-500">A new phone number won&apos;t get texts until they agree to texts for it.</p>
+                <button className="btn-secondary px-4 py-2 text-sm">Save contact details</button>
+              </form>
+            </details>
+          </Section>
+
+          {!cfg.features.insurance && (
+            <Section title="Job value">
+              <form key={`${lead.jobValue}`} action={updateDatesAction} className="space-y-3">
+                <input type="hidden" name="leadId" value={lead.id} />
+                <label className="field-label">
+                  What the job sold for
+                  <input name="jobValue" inputMode="decimal" defaultValue={lead.jobValue ?? ""} placeholder={lead.estimateValue ? `Estimate midpoint ${usd(lead.estimateValue)}` : "$"} className="field-input mt-1 font-normal" />
+                </label>
+                <p className="text-xs text-slate-500">
+                  Used in your monthly report. Left blank, the report uses the estimate midpoint.
+                  {cfg.reviews && ` Marking this lead "${cfg.labels.won}" sends a review request ${cfg.reviews.delayHours} hours later.`}
+                </p>
+                <button className="btn-secondary px-4 py-2 text-sm">Save</button>
+              </form>
+            </Section>
+          )}
+
+          {cfg.features.insurance && (
           <Section title="Reminders">
             <form key={`${lead.reviewDate}-${lead.policyAnniversary}`} action={updateDatesAction} className="space-y-3">
               <input type="hidden" name="leadId" value={lead.id} />
@@ -185,15 +266,24 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                 Policy anniversary
                 <input type="date" name="policyAnniversary" defaultValue={lead.policyAnniversary ?? ""} className="field-input mt-1 font-normal" />
               </label>
-              <p className="text-xs text-slate-500">Reminders go out each year once the status is &quot;Client&quot;.</p>
+              <p className="text-xs text-slate-500">Reminders go out each year once the status is &quot;{cfg.labels.won}&quot;.</p>
               <button className="btn-secondary px-4 py-2 text-sm">Save dates</button>
             </form>
           </Section>
+          )}
 
           <Section title="Messages">
             <p className="mb-2 text-xs text-slate-500">
               Email {lead.emailOptOut ? "opted out" : "on"} · SMS {lead.smsOptOut ? "opted out" : lead.smsConsent ? "consented" : "no consent"}
             </p>
+            {consents.length > 0 && (
+              <details className="mb-3 text-xs text-slate-500">
+                <summary className="cursor-pointer">Text consent record</summary>
+                <ul className="mt-1 space-y-1">
+                  {consents.map((c, i) => <li key={i}>{formatDateTime(c.at, tz)}, {SOURCE_LABELS[c.source]}: “{c.wording}”</li>)}
+                </ul>
+              </details>
+            )}
             {messages.length === 0 ? (
               <p className="text-sm text-slate-500">No automated messages.</p>
             ) : (
