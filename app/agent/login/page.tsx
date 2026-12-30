@@ -1,29 +1,12 @@
 import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { getConfig } from "@/config";
-import { currentAgent, login } from "@/lib/auth";
-import { createFirstAgent, needsFirstLogin } from "@/lib/agents";
-import { loginInput } from "@/lib/login-input";
+import { currentAgent } from "@/lib/auth";
+import { needsFirstLogin } from "@/lib/agents";
 import { FONTS } from "@/lib/fonts";
 
 export const metadata = { title: "Agent sign in", robots: { index: false } };
 export const dynamic = "force-dynamic";
-
-async function signIn(formData: FormData) {
-  "use server";
-  const res = await login(String(formData.get("email") ?? ""), String(formData.get("password") ?? ""), formData.get("keep") === "1");
-  if (!res.ok) redirect(`/agent/login?error=${encodeURIComponent(res.error)}`);
-  redirect("/agent");
-}
-
-async function firstLogin(formData: FormData) {
-  "use server";
-  const p = loginInput.safeParse(Object.fromEntries(formData));
-  if (!p.success) redirect(`/agent/login?error=${encodeURIComponent(p.error.issues[0].message)}`);
-  if (!(await createFirstAgent(p.data.email, p.data.name, p.data.password))) redirect(`/agent/login?error=${encodeURIComponent("A login already exists. Sign in with it.")}`);
-  await login(p.data.email, p.data.password, formData.get("keep") === "1");
-  redirect("/agent");
-}
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await currentAgent()) redirect("/agent");
@@ -49,7 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
       )}
       <div className="flex items-start justify-center px-5 py-10 sm:px-12 md:items-center md:justify-start">
-      <form action={first ? firstLogin : signIn} className="w-full max-w-sm space-y-5">
+      <form method="post" action="/agent/sign-in" className="w-full max-w-sm space-y-5">
         <h1 className="title-2">{first ? "Create your login" : "Sign in"}</h1>
         {first && (
           <>
