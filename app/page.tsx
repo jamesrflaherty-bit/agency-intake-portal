@@ -5,36 +5,32 @@ import { PublicPage } from "@/components/SiteChrome";
 import { EstimatorEmbed } from "@/components/EstimatorEmbed";
 import { HeroCalculator } from "@/components/HeroCalculator";
 import { ServiceCycle } from "@/components/ServiceCycle";
-import { SKY, YardSection } from "@/components/YardSection";
+import { YardModel } from "@/components/YardModel";
 
 export default function Home() {
   const cfg = getConfig();
   const estimator = cfg.features.estimator && cfg.estimator?.publicUrl;
+  const other = cfg.features.insurance || cfg.features.septic;
   return (
     <PublicPage bare>
       {cfg.features.insurance ? <InsuranceHome cfg={cfg} /> : cfg.features.septic && cfg.septic ? <SepticHome cfg={cfg} estimator={!!estimator} /> : <ContractorHero cfg={cfg} />}
       {estimator && (
-        <section id="estimate" className={`wrap scroll-mt-4 ${cfg.features.insurance || cfg.features.septic ? "pt-14 sm:pt-20" : "-mt-24 sm:-mt-28"}`}>
-          {(cfg.features.insurance || cfg.features.septic) && (
-            <h2 className="mb-6 max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">See a ballpark price before you call</h2>
-          )}
+        <section id="estimate" className={`wrap scroll-mt-4 ${other ? "pt-20 sm:pt-32" : ""}`}>
+          {other && <h2 className="title-2 mb-8 max-w-2xl sm:mb-10">See a ballpark price before you call</h2>}
           <EstimatorEmbed url={cfg.estimator!.publicUrl!} title={`${cfg.agency.name} cost estimator`} />
         </section>
       )}
       {estimator && <AfterYouSend cfg={cfg} />}
-      {!estimator && <div className="h-16 sm:h-24" />}
+      {!estimator && <div className="h-20 sm:h-32" />}
     </PublicPage>
   );
 }
 
 function ContractorHero({ cfg }: { cfg: ClientConfig }) {
-  const embed = cfg.features.estimator && cfg.estimator?.publicUrl;
   return (
-    <section className={`on-dark bg-accent text-on-accent ${embed ? "pb-32 sm:pb-40" : "pb-14"}`}>
-      <div className="wrap pt-10 sm:pt-16">
-        <h1 className="max-w-4xl text-4xl font-extrabold leading-[1.04] tracking-tight sm:text-6xl lg:text-7xl">{cfg.copy.heroTitle}</h1>
-        <p className="mt-5 max-w-2xl text-lg font-medium leading-relaxed sm:text-xl">{cfg.copy.heroBody}</p>
-      </div>
+    <section className="wrap grid gap-x-16 gap-y-5 pb-10 pt-8 sm:pb-14 sm:pt-16 lg:grid-cols-[1.5fr_1fr] lg:items-end">
+      <h1 className="title-1">{cfg.copy.heroTitle}</h1>
+      <p className="max-w-prose text-lg leading-relaxed text-soft lg:pb-2">{cfg.copy.heroBody}</p>
     </section>
   );
 }
@@ -47,13 +43,13 @@ function AfterYouSend({ cfg }: { cfg: ClientConfig }) {
     { t: "You get an exact price", d: "Once we've seen the job in person. The range online is a ballpark, not a quote." },
   ];
   return (
-    <section className="wrap py-16 sm:py-24">
-      <h2 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">What happens after you send it</h2>
-      <ol className="mt-8 grid gap-8 md:grid-cols-3 md:gap-10">
+    <section className="wrap grid gap-10 py-20 sm:py-32 lg:grid-cols-[1fr_1.5fr] lg:gap-16">
+      <h2 className="title-2 max-w-md">What happens after you send it</h2>
+      <ol>
         {steps.map((s, i) => (
-          <li key={s.t} className="border-t-4 border-accent pt-4">
-            <h3 className="text-xl font-bold">{i + 1}. {s.t}</h3>
-            <p className="mt-2 text-lg leading-relaxed text-soft">{s.d}</p>
+          <li key={s.t} className="grid gap-x-8 gap-y-2 border-t border-line py-6 last:border-b sm:grid-cols-[1fr_1.3fr] sm:py-8">
+            <h3 className="title-3">{i + 1}. {s.t}</h3>
+            <p className="leading-relaxed text-soft">{s.d}</p>
           </li>
         ))}
       </ol>
@@ -65,19 +61,21 @@ function SepticHome({ cfg, estimator }: { cfg: ClientConfig; estimator: boolean 
   const s = cfg.septic!;
   return (
     <>
-      <section style={{ background: SKY }}>
-        <div className="wrap pb-6 pt-10 sm:pb-2 sm:pt-16">
-          <h1 className="max-w-4xl text-4xl font-extrabold leading-[1.04] tracking-tight sm:text-6xl">{cfg.copy.heroTitle}</h1>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed sm:text-xl">{cfg.copy.heroBody}</p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link href="/septic" className="btn-primary px-7 text-lg">Sign up for reminders</Link>
-            {estimator && <a href="#estimate" className="btn-secondary px-7 text-lg">See a ballpark price</a>}
+      <section className="bg-studio">
+        <div className="wrap grid gap-x-16 gap-y-6 pt-10 sm:pt-16 lg:grid-cols-[1.35fr_1fr] lg:items-end">
+          <h1 className="title-1">{cfg.copy.heroTitle}</h1>
+          <div className="lg:pb-2">
+            <p className="max-w-prose text-lg leading-relaxed">{cfg.copy.heroBody}</p>
+            <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-3">
+              <Link href="/septic" className="btn-primary px-6">Sign up for reminders</Link>
+              {estimator && <a href="#estimate" className="link inline-flex min-h-12 items-center">See a ballpark price</a>}
+            </div>
           </div>
         </div>
-        <YardSection />
+        <YardModel className="mx-auto max-w-[78rem]" />
       </section>
-      <section className="wrap pt-14 sm:pt-20">
-        <h2 className="max-w-3xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Every service starts two clocks. We watch both.</h2>
+      <section className="wrap pt-20 sm:pt-32">
+        <h2 className="title-2 max-w-2xl">Every service starts two clocks. We watch both.</h2>
         <ServiceCycle reportDays={s.reportDeadlineDays} remindDays={s.reminderDaysBefore} intervals={s.intervalMonths} />
       </section>
     </>
@@ -88,42 +86,45 @@ function InsuranceHome({ cfg }: { cfg: ClientConfig }) {
   const { life, retirement } = cfg.calculators;
   return (
     <>
-      {life.enabled ? (
+      <section className="overflow-hidden bg-studio">
+        <div className="wrap grid items-center gap-x-10 gap-y-4 lg:grid-cols-[1fr_1.05fr]">
+          <div className="pt-10 sm:pt-16 lg:py-16">
+            <h1 className="title-1">{cfg.copy.heroTitle}</h1>
+            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed">{cfg.copy.heroBody}</p>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/models/home.webp" alt="" width={1350} height={960} className="melt mx-auto w-full max-w-xl lg:max-w-none" />
+        </div>
+      </section>
+      {life.enabled && (
         <HeroCalculator
-          title={cfg.copy.heroTitle}
-          body={cfg.copy.heroBody}
           disclaimer={cfg.copy.calculatorDisclaimer ?? ""}
           defaults={{ incomeYears: life.defaultIncomeYears, educationPerChild: life.educationPerChild, finalExpenses: life.finalExpenses }}
         />
-      ) : (
-        <section className="wrap py-12 sm:py-20">
-          <h1 className="max-w-4xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">{cfg.copy.heroTitle}</h1>
-          <p className="mt-5 max-w-prose text-lg leading-relaxed text-soft">{cfg.copy.heroBody}</p>
-        </section>
       )}
-      {retirement.enabled && (
-        <section className="on-dark bg-brand text-on-brand">
-          <div className="wrap grid gap-6 py-14 sm:py-20 md:grid-cols-[1.4fr_1fr] md:items-end">
-            <div>
-              <h2 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">Will my savings last in retirement?</h2>
-              <p className="mt-4 max-w-prose text-lg leading-relaxed">
-                Put the income you&apos;d like next to Social Security, any pension and your savings, and see whether they add up.
-              </p>
-            </div>
-            <Link href="/calculators/retirement" className="btn bg-white text-ink hover:bg-tint md:justify-self-end px-7 text-lg">Check my retirement income</Link>
-          </div>
-        </section>
-      )}
-      <section className="wrap grid gap-6 pt-14 sm:pt-20 md:grid-cols-[1.4fr_1fr] md:items-end">
-        <div>
-          <h2 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Ready to talk it over?</h2>
-          <p className="mt-4 max-w-prose text-lg leading-relaxed text-soft">
-            Answer a few questions first, so {cfg.agent.name} can use the call to go through your options. It takes about 5 minutes. What you send is stored
-            encrypted, and we never ask for your Social Security number here.
-          </p>
-        </div>
-        <Link href="/intake" className="btn-primary px-7 text-lg md:justify-self-end">Start the questions</Link>
+      <section className="wrap pt-20 sm:pt-28">
+        {retirement.enabled && (
+          <Next title="Will my savings last in retirement?" action={<Link href="/calculators/retirement" className="btn-secondary px-6">Check my retirement income</Link>}>
+            Put the income you&apos;d like next to Social Security, any pension and your savings, and see whether they add up.
+          </Next>
+        )}
+        <Next title="Ready to talk it over?" action={<Link href="/intake" className="btn-primary px-6">Start the questions</Link>}>
+          Answer a few questions first, so {cfg.agent.name} can use the call to go through your options. It takes about 5 minutes. What you send is stored
+          encrypted, and we never ask for your Social Security number here.
+        </Next>
       </section>
     </>
+  );
+}
+
+function Next({ title, action, children }: { title: string; action: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-x-16 gap-y-6 border-t border-line py-10 sm:py-14 lg:grid-cols-[1fr_1.1fr]">
+      <h2 className="title-2 max-w-md">{title}</h2>
+      <div>
+        <p className="max-w-prose text-lg leading-relaxed text-soft">{children}</p>
+        <div className="mt-7 [&>a]:w-full sm:[&>a]:w-auto">{action}</div>
+      </div>
+    </div>
   );
 }

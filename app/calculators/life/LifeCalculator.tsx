@@ -37,39 +37,39 @@ export function LifeCalculator({ defaults, smsConsentText, agencyName }: Props) 
   const started = v.annualIncome > 0 || v.mortgageBalance > 0 || v.otherDebts > 0;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_420px] lg:items-start">
-      <div className="card space-y-9">
+    <div className="grid gap-12 lg:grid-cols-[1fr_30rem] lg:gap-16 lg:items-start">
+      <div className="space-y-12">
         <fieldset className="space-y-4">
-          <legend className="mb-3 text-xl font-bold text-ink">Debts</legend>
+          <legend className="title-3 mb-4">Debts</legend>
           <MoneyField label="Debts other than your mortgage" hint="Car loans, credit cards, student loans" value={v.otherDebts} onChange={set("otherDebts")} />
         </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-3 text-xl font-bold text-ink">Income</legend>
+          <legend className="title-3 mb-4">Income</legend>
           <MoneyField label="Your yearly income" value={v.annualIncome} onChange={set("annualIncome")} />
           <NumberField label="Years your family would need it" min={1} max={40} suffix="years" value={v.incomeYears} onChange={set("incomeYears")} hint="Often until your youngest finishes school" />
         </fieldset>
         <fieldset className="space-y-4">
-          <legend className="mb-3 text-xl font-bold text-ink">Mortgage</legend>
+          <legend className="title-3 mb-4">Mortgage</legend>
           <MoneyField label="Mortgage balance remaining" value={v.mortgageBalance} onChange={set("mortgageBalance")} />
         </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-3 text-xl font-bold text-ink">School</legend>
+          <legend className="title-3 mb-4">School</legend>
           <NumberField label="Children to put through school" min={0} max={12} value={v.children} onChange={set("children")} />
           <MoneyField label="Estimated cost per child" value={v.educationPerChild} onChange={set("educationPerChild")} />
         </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-3 text-xl font-bold text-ink">What you already have</legend>
+          <legend className="title-3 mb-4">What you already have</legend>
           <MoneyField label="Existing life insurance" hint="Including coverage through work" value={v.existingCoverage} onChange={set("existingCoverage")} />
           <MoneyField label="Savings your family could use" value={v.savings} onChange={set("savings")} />
           <MoneyField label="Final expenses" hint="Funeral and end-of-life costs" value={v.finalExpenses} onChange={set("finalExpenses")} />
         </fieldset>
       </div>
 
-      <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-        <div className="card">
+      <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+        <div className="rounded-box bg-studio p-6 [--tint:#d5d7d3] sm:p-9">
           <div aria-live="polite">
-            <p className="text-lg font-semibold text-soft">Still to cover</p>
-            <p className="text-5xl font-extrabold tabular-nums tracking-tight">{usd(r.gap)}</p>
+            <p className="text-lg text-soft">Still to cover</p>
+            <p className="mt-1 text-6xl font-[480] leading-none tracking-[-0.05em]">{usd(r.gap)}</p>
           </div>
           <div className="mt-6">
             <LifeBars result={r} haveLabel="Insurance and savings you have" />

@@ -11,8 +11,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
     <PublicPage>
       <div className="max-w-3xl">
         {submitted && (
-          <div className="card mb-8 border-l-8 border-l-[#0f7a5f] text-lg" role="status">
-            <p className="font-bold">Got it. Your information was sent securely.</p>
+          <div className="card mb-8 text-lg" role="status">
+            <p className="font-strong">Got it. Your information was sent securely.</p>
             <p className="mt-1">{cfg.intake.thankYou}</p>
           </div>
         )}
@@ -32,7 +32,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
 
         <p className="mt-6 text-lg text-soft">
           Prefer to talk now? Call{" "}
-          <a href={`tel:${tel}`} className="font-semibold text-link underline">
+          <a href={`tel:${tel}`} className="font-strong text-link underline">
             {cfg.agency.phone}
           </a>
           .

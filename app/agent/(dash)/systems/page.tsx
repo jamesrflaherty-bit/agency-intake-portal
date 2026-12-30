@@ -36,11 +36,11 @@ export default async function SystemsPage({ searchParams }: { searchParams: Prom
   const noDate = all.filter((s) => !s.nextDueDate).length;
 
   return (
-    <div className="space-y-12">
-      {sp.error && <p role="alert" className="rounded-box border-l-8 border-[#b3261e] bg-white p-4 text-lg font-semibold">{sp.error}</p>}
+    <div className="space-y-20">
+      {sp.error && <p role="alert" className="text-lg font-strong text-late">{sp.error}</p>}
 
       <section>
-        <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+        <h1 className="title-2">
           {lateCount > 0
             ? `${lateCount} ${lateCount === 1 ? "report is" : "reports are"} late to the health department`
             : reportsOpen.length > 0
@@ -51,21 +51,21 @@ export default async function SystemsPage({ searchParams }: { searchParams: Prom
           Each inspection record is due within {cfg.septic.reportDeadlineDays} days of the service. We email you {cfg.septic.reportAlertDaysBefore} days before the deadline.
         </p>
         {reportsOpen.length > 0 && (
-          <ul className="mt-5 divide-y divide-line overflow-hidden rounded-box border border-line bg-white">
+          <ul className="mt-8 divide-y divide-line border-y border-line">
             {reportsOpen.map(({ s, r, late }) => {
               const d = Math.abs(daysBetween(todayIso, r.dueDate));
               return (
-                <li key={r.id} className="grid grid-cols-[84px_1fr] sm:grid-cols-[112px_1fr_auto]">
-                  <p className={`flex flex-col items-center justify-center px-1 py-3 text-center leading-none ${late ? "bg-[#b3261e] text-white" : "bg-[#f0c14b] text-ink"}`}>
-                    <span className="text-3xl font-extrabold tabular-nums">{d}</span>
-                    <span className="mt-1 text-base font-semibold">{d === 1 ? "day" : "days"} {late ? "late" : "left"}</span>
+                <li key={r.id} className="grid grid-cols-[6.5rem_1fr] sm:grid-cols-[9rem_1fr_auto]">
+                  <p className={`pt-5 leading-none ${late ? "text-late" : "text-soon"}`}>
+                    <span className="text-4xl font-[480] tracking-[-0.045em]">{d}</span>
+                    <span className="mt-1.5 block whitespace-nowrap text-base sm:ml-1.5 sm:mt-0 sm:inline">{d === 1 ? "day" : "days"} {late ? "late" : "left"}</span>
                   </p>
-                  <div className="min-w-0 px-4 py-3">
-                    <Link href={`/agent/leads/${s.leadId}`} className="text-lg font-bold underline-offset-4 hover:underline">{s.firstName} {s.lastName}</Link>
+                  <div className="min-w-0 py-5">
+                    <Link href={`/agent/leads/${s.leadId}`} className="text-lg font-strong underline-offset-4 hover:underline">{s.firstName} {s.lastName}</Link>
                     <p className="text-base">{s.address}</p>
                     <p className="text-base text-soft">Serviced {prettyDate(r.serviceDate)}. Report {late ? "was due" : "due"} {prettyDate(r.dueDate)}.</p>
                   </div>
-                  <form action={markFiledAction} className="col-span-2 flex items-center px-4 pb-4 pt-3 sm:col-span-1 sm:py-0">
+                  <form action={markFiledAction} className="col-span-2 flex items-center pb-5 sm:col-span-1 sm:pb-0">
                     <input type="hidden" name="reportId" value={r.id} />
                     <button className="btn-secondary w-full whitespace-nowrap" aria-label={`Mark the report for ${s.firstName} ${s.lastName} as filed`}>Mark filed</button>
                   </form>
@@ -77,14 +77,14 @@ export default async function SystemsPage({ searchParams }: { searchParams: Prom
       </section>
 
       <section>
-        <h2 className="text-2xl font-extrabold tracking-tight">Service due in the next 90 days</h2>
+        <h2 className="title-2">Service due in the next 90 days</h2>
         {all.length > 0 && <div className="mt-5"><DueTimeline systems={all} todayIso={todayIso} /></div>}
         {noDate > 0 && <p className="mt-2 text-lg">{noDate} {noDate === 1 ? "system has" : "systems have"} no due date. Call to find out when {noDate === 1 ? "it was" : "they were"} last serviced.</p>}
 
         <nav aria-label="Which systems to list" className="mt-6 flex flex-wrap gap-2">
           {([["due", "/agent/systems", "Due in 90 days", due90.length], ["all", "/agent/systems?view=all", "All systems", all.length]] as const).map(([v, href, label, n]) => (
             <Link key={v} href={href} aria-current={view === v ? "page" : undefined} className={`${view === v ? "btn bg-ink text-white" : "btn-secondary"}`}>
-              {label} <span className="font-medium tabular-nums">({n})</span>
+              {label} <span className="font-medium">({n})</span>
             </Link>
           ))}
         </nav>
@@ -94,14 +94,14 @@ export default async function SystemsPage({ searchParams }: { searchParams: Prom
             {all.length === 0 ? <>No systems yet. Share <Link href="/septic" className="link">your sign-up page</Link>, or add your existing customers below.</> : "Nothing is due in the next 90 days."}
           </div>
         ) : (
-          <ul className="mt-4 divide-y divide-line overflow-hidden rounded-box border border-line bg-white">
+          <ul className="mt-6 divide-y divide-line border-y border-line">
             {shown.map((s) => <SystemRow key={s.id} s={s} todayIso={todayIso} />)}
           </ul>
         )}
       </section>
 
       <details className="card" open={!!sp.error}>
-        <summary className="cursor-pointer text-lg font-bold">Add an existing customer&apos;s system</summary>
+        <summary className="cursor-pointer text-lg font-strong">Add an existing customer&apos;s system</summary>
         <p className="mt-2 max-w-prose text-base text-soft">
           No welcome message is sent. If you enter a last service date and it&apos;s already due, they get a reminder the next morning. Leave the date blank to hold reminders until you set one.
         </p>
@@ -129,16 +129,18 @@ export default async function SystemsPage({ searchParams }: { searchParams: Prom
 
 function SystemRow({ s, todayIso }: { s: SepticSystem; todayIso: string }) {
   return (
-    <li className="grid gap-4 border-l-8 p-4 sm:p-5 lg:grid-cols-[1fr_auto] lg:items-start" style={{ borderLeftColor: dueColor(s.nextDueDate, todayIso) }}>
+    <li className="grid gap-5 py-7 lg:grid-cols-[1fr_auto] lg:items-start">
       <div className="min-w-0">
-        <p className="text-lg font-bold">{dueText(s, todayIso)}{s.nextDueDate && <span className="ml-2 font-normal text-soft">{prettyDate(s.nextDueDate)}</span>}</p>
-        <Link href={`/agent/leads/${s.leadId}`} className="text-xl font-bold underline-offset-4 hover:underline">{s.firstName} {s.lastName}</Link>
+        <p className="mb-1 flex flex-wrap items-center gap-x-2.5">
+          <span aria-hidden="true" className="size-2.5 rounded-[2px]" style={{ background: dueColor(s.nextDueDate, todayIso) }} />
+          {dueText(s, todayIso)}{s.nextDueDate && <span className="text-soft">{prettyDate(s.nextDueDate)}</span>}</p>
+        <Link href={`/agent/leads/${s.leadId}`} className="text-xl font-strong underline-offset-4 hover:underline">{s.firstName} {s.lastName}</Link>
         <p className="text-base">{s.address}{s.county ? `, ${s.county} County` : ""}</p>
         <p className="text-base text-soft">
           {SYSTEM_LABELS[s.systemType]}, every {s.intervalMonths} months. Last service {s.lastServiceDate ? prettyDate(s.lastServiceDate) : "unknown"}.
           {s.permitNumber && ` Permit ${s.permitNumber}.`}
         </p>
-        {s.phone && <a href={`tel:+1${s.phone}`} className="btn-secondary btn-sm mt-3"><PhoneIcon /> Call <span className="tabular-nums">{formatPhone(s.phone)}</span></a>}
+        {s.phone && <a href={`tel:+1${s.phone}`} className="btn-secondary btn-sm mt-3"><PhoneIcon /> Call <span>{formatPhone(s.phone)}</span></a>}
       </div>
       <div className="lg:w-80">
         <form action={logServiceAction} className="flex flex-wrap items-end gap-2">
@@ -162,7 +164,7 @@ function SystemRow({ s, todayIso }: { s: SepticSystem; todayIso: string }) {
             <summary className="cursor-pointer text-soft">Remove this system</summary>
             <form action={deleteSystemAction} className="mt-2">
               <input type="hidden" name="systemId" value={s.id} />
-              <button className="font-medium text-red-800 underline">Yes, remove it and its report history</button>
+              <button className="font-medium text-late underline">Yes, remove it and its report history</button>
             </form>
           </details>
         </details>

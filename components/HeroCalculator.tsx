@@ -11,14 +11,12 @@ import { LifeBars } from "./LifeBars";
 const EXAMPLE = { annualIncome: 65000, mortgageBalance: 180000, children: 2, existingCoverage: 130000 };
 
 type Props = {
-  title: string;
-  body: string;
   disclaimer: string;
   defaults: { incomeYears: number; educationPerChild: number; finalExpenses: number };
 };
 
-/** The home page opens on a working calculator: four numbers in, one picture out. */
-export function HeroCalculator({ title, body, disclaimer, defaults }: Props) {
+/** A working calculator on the home page: four numbers in, one answer out. */
+export function HeroCalculator({ disclaimer, defaults }: Props) {
   const router = useRouter();
   const [v, setV] = useState(EXAMPLE);
   const [touched, setTouched] = useState(false);
@@ -37,31 +35,26 @@ export function HeroCalculator({ title, body, disclaimer, defaults }: Props) {
   }
 
   return (
-    <section className="wrap pb-14 pt-8 sm:pb-20 sm:pt-14">
-      <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[1fr_1fr] lg:items-end">
-        <div>
-          <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">{title}</h1>
-          <p className="mt-5 max-w-prose text-lg leading-relaxed text-soft">{body}</p>
+    <section className="wrap pt-14 sm:pt-24">
+      <fieldset>
+        <legend className="title-2">{touched ? "Your family" : "An example family. Change the numbers to yours."}</legend>
+        <div className="mt-8 grid grid-cols-2 items-end gap-4 sm:gap-6 lg:grid-cols-4">
+          <MoneyField label="Yearly income" value={v.annualIncome} onChange={set("annualIncome")} />
+          <MoneyField label="Mortgage left" value={v.mortgageBalance} onChange={set("mortgageBalance")} />
+          <NumberField label="Children" min={0} max={12} value={v.children} onChange={set("children")} />
+          <MoneyField label="Life insurance now" value={v.existingCoverage} onChange={set("existingCoverage")} />
         </div>
-        <fieldset>
-          <legend className="mb-3 text-lg font-bold">
-            {touched ? "Your family" : "An example family. Change the numbers to yours."}
-          </legend>
-          <div className="grid grid-cols-2 items-end gap-4">
-            <MoneyField label="Yearly income" value={v.annualIncome} onChange={set("annualIncome")} />
-            <MoneyField label="Mortgage left" value={v.mortgageBalance} onChange={set("mortgageBalance")} />
-            <NumberField label="Children" min={0} max={12} value={v.children} onChange={set("children")} />
-            <MoneyField label="Life insurance now" value={v.existingCoverage} onChange={set("existingCoverage")} />
-          </div>
-        </fieldset>
-      </div>
+      </fieldset>
 
-      <div className="mt-9 sm:mt-10">
-        <LifeBars result={r} tall haveLabel="Life insurance now" />
+      <div className="mt-12 grid gap-x-16 gap-y-10 sm:mt-16 lg:grid-cols-[1fr_1.6fr] lg:items-end">
+        <div>
+          <p className="text-lg text-soft">{r.gap > 0 ? "Still to cover" : "On these numbers"}</p>
+          <p className="mt-1 text-6xl font-[480] leading-none tracking-[-0.055em] sm:text-8xl">{r.gap > 0 ? usd(r.gap) : "Covered"}</p>
+        </div>
+        <LifeBars result={r} haveLabel="Life insurance now" />
       </div>
       <p className="sr-only" aria-live="polite">{r.gap > 0 ? `Still to cover: ${usd(r.gap)}` : "Covered, on these numbers"}</p>
-      {r.gap <= 0 && <p className="mt-6 text-2xl font-extrabold tracking-tight">Covered, on these numbers.</p>}
-      <button type="button" onClick={openFull} className="btn-primary mt-8 w-full px-7 text-lg sm:w-auto">
+      <button type="button" onClick={openFull} className="btn-primary mt-10 w-full px-6 sm:w-auto">
         Finish with the full calculator
       </button>
       <p role="note" className="mt-6 max-w-3xl text-base leading-relaxed text-soft">

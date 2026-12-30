@@ -34,19 +34,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       : { href: "/", label: "Open your website", text: "They show up here the moment someone sends calculator results or fills in the questions. Share the link by email or on your Google listing." };
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-20">
       {!filtered && total > 0 && <CallQueue queue={callQueue(leads, due)} now={now} products={productLabel} />}
 
       {total === 0 ? (
         <section className="rounded-box border border-line bg-white p-6 sm:p-10">
-          <h1 className="text-3xl font-extrabold tracking-tight">No leads yet</h1>
+          <h1 className="title-2">No leads yet</h1>
           <p className="mt-3 max-w-prose text-lg text-soft">{share.text}</p>
           <a href={share.href} className="btn-primary mt-6">{share.label}</a>
         </section>
       ) : (
         <section id="leads" className="scroll-mt-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            {filtered ? <h1 className="text-2xl font-extrabold tracking-tight">Leads</h1> : <h2 className="text-2xl font-extrabold tracking-tight">All leads</h2>}
+            {filtered ? <h1 className="title-2">Leads</h1> : <h2 className="title-2">All leads</h2>}
             <form className="flex gap-2" action="/agent" role="search">
               {status && <input type="hidden" name="status" value={status} />}
               <input name="q" defaultValue={sp.q} placeholder="Name, email or phone" aria-label="Search leads by name, email or phone" className="field-input w-full sm:w-72" />
@@ -68,48 +68,48 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </p>
           ) : (
             <>
-              <table className="mt-5 hidden w-full border-collapse overflow-hidden rounded-box border border-line bg-white text-left text-base md:table">
-                <thead className="bg-tint">
+              <table className="mt-8 hidden w-full border-collapse border-y border-line text-left text-base md:table">
+                <thead className="border-b border-line text-soft">
                   <tr>
-                    {["Name", "Asked about", "Status", "Came from", "Came in"].map((h) => <th key={h} scope="col" className="px-4 py-3 font-semibold">{h}</th>)}
+                    {["Name", "Asked about", "Status", "Came from", "Came in"].map((h) => <th key={h} scope="col" className="py-3 pr-6 font-normal">{h}</th>)}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {leads.map((l) => {
                     const ask = leadAsk(l, productLabel);
                     return (
-                      <tr key={l.id} className="align-top hover:bg-page">
-                        <td className="px-4 py-3">
-                          <Link href={`/agent/leads/${l.id}`} className="text-lg font-bold underline-offset-4 hover:underline">{l.firstName} {l.lastName}</Link>
+                      <tr key={l.id} className="align-top hover:bg-tint">
+                        <td className="py-4 pr-6">
+                          <Link href={`/agent/leads/${l.id}`} className="font-strong underline-offset-4 hover:underline">{l.firstName} {l.lastName}</Link>
                           <span className="block text-soft">{l.phone ? formatPhone(l.phone) : l.email}</span>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="py-4 pr-6">
                           {ask.what || <span className="text-soft">Not said</span>}
-                          {ask.value && <span className="block font-semibold tabular-nums">{ask.value}</span>}
+                          {ask.value && <span className="block font-strong">{ask.value}</span>}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="py-4 pr-6">
                           <StatusBadge status={l.status} />
                           {l.intakeSubmittedAt && <span className="block text-soft">Intake form done</span>}
                         </td>
-                        <td className="px-4 py-3">{SOURCE_LABELS[l.source]}</td>
-                        <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatDate(l.createdAt, cfg.agency.timezone)}</td>
+                        <td className="py-4 pr-6">{SOURCE_LABELS[l.source]}</td>
+                        <td className="whitespace-nowrap py-4 pr-6">{formatDate(l.createdAt, cfg.agency.timezone)}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
-              <ul className="mt-5 divide-y divide-line overflow-hidden rounded-box border border-line bg-white md:hidden">
+              <ul className="mt-6 divide-y divide-line border-y border-line md:hidden">
                 {leads.map((l) => {
                   const ask = leadAsk(l, productLabel);
                   return (
                     <li key={l.id}>
-                      <Link href={`/agent/leads/${l.id}`} className="block px-4 py-3">
+                      <Link href={`/agent/leads/${l.id}`} className="block py-4">
                         <span className="flex items-start justify-between gap-3">
-                          <span className="min-w-0 text-lg font-bold leading-snug">{l.firstName} {l.lastName}</span>
+                          <span className="min-w-0 text-lg font-strong leading-snug">{l.firstName} {l.lastName}</span>
                           <StatusBadge status={l.status} />
                         </span>
                         <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-base">
-                          <span>{ask.what || SOURCE_LABELS[l.source]}{ask.value && <strong className="ml-2 tabular-nums">{ask.value}</strong>}</span>
+                          <span>{ask.what || SOURCE_LABELS[l.source]}{ask.value && <strong className="ml-2">{ask.value}</strong>}</span>
                           <span className="text-soft">{formatDate(l.createdAt, cfg.agency.timezone)}</span>
                         </span>
                       </Link>
@@ -123,7 +123,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
 
       <details className="card" open={!!sp.error}>
-        <summary className="cursor-pointer text-lg font-bold">Add a lead{cfg.features.insurance && " or existing client"}</summary>
+        <summary className="cursor-pointer text-lg font-strong">Add a lead{cfg.features.insurance && " or existing client"}</summary>
         <p className="mt-2 max-w-prose text-base text-soft">
           {cfg.features.insurance
             ? "Add clients from your book to get annual review and policy anniversary reminders. "

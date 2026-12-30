@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
+import "@fontsource-variable/mona-sans/wght.css";
 import "@fontsource-variable/overpass/wght.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "./globals.css";
@@ -18,7 +19,7 @@ export function generateMetadata(): Metadata {
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const { branding: b, features } = getConfig();
+  const { branding: b } = getConfig();
   const style = {
     "--brand": b.primary,
     "--on-brand": textOn(b.primary),
@@ -27,8 +28,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     "--accent": b.accent,
     "--on-accent": textOn(b.accent),
     // The darkest plain background text links sit on, so they pass on every lighter one too.
-    "--link": readableOn(b.primary, "#e9ecea"),
-    "--font-body": FONTS[b.font ?? (features.insurance ? "atkinson" : "overpass")],
+    "--link": readableOn(b.primary, "#e4e5e2"),
+    "--font-body": FONTS[b.font ?? "mona"],
   } as CSSProperties;
   return (
     <html lang="en" style={style}>

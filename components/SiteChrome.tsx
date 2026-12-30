@@ -6,19 +6,19 @@ export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 export function SiteHeader() {
   const cfg = getConfig();
   return (
-    <header className="border-b border-line bg-white">
-      <div className="wrap flex items-center justify-between gap-4 py-3">
+    <header className="bg-page">
+      <div className="wrap flex items-center justify-between gap-4 py-4 sm:py-5">
         <Link href="/" className="min-w-0 text-ink">
           {cfg.agency.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={cfg.agency.logoUrl} alt={cfg.agency.name} className="h-10 w-auto" />
           ) : (
-            <span className="block text-lg font-extrabold leading-tight sm:text-xl">{cfg.agency.name}</span>
+            <span className="block text-lg font-strong leading-tight tracking-[-0.015em] sm:text-xl">{cfg.agency.name}</span>
           )}
-          {cfg.agency.tagline && <span className="hidden text-base text-soft md:block">{cfg.agency.tagline}</span>}
+          {cfg.agency.tagline && <span className="mt-0.5 hidden text-base leading-snug text-soft md:block">{cfg.agency.tagline}</span>}
         </Link>
-        <a href={telHref(cfg.agency.phone)} className="btn-primary shrink-0 whitespace-nowrap px-4" aria-label={`Call ${cfg.agency.phone}`}>
-          <PhoneIcon /> <span className="tabular-nums max-[359px]:hidden">{cfg.agency.phone}</span>
+        <a href={telHref(cfg.agency.phone)} className="flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap font-strong underline-offset-4 hover:underline" aria-label={`Call ${cfg.agency.phone}`}>
+          <PhoneIcon /> <span className="max-[359px]:hidden">{cfg.agency.phone}</span>
           <span className="min-[360px]:hidden">Call</span>
         </a>
       </div>
@@ -39,21 +39,21 @@ export function SiteFooter() {
   const cfg = getConfig();
   const a = cfg.agency;
   return (
-    <footer className="on-dark bg-brand-dark text-on-brand-dark">
-      <div className="wrap grid gap-10 py-12 sm:py-16 md:grid-cols-[1.3fr_1fr]">
+    <footer className="bg-tint">
+      <div className="wrap grid gap-12 py-14 sm:py-24 md:grid-cols-[1.4fr_1fr]">
         <div>
-          <h2 className="text-xl font-bold">Talk to {cfg.agent.name}</h2>
-          <a href={telHref(a.phone)} className="mt-2 block text-4xl font-extrabold tabular-nums tracking-tight underline-offset-8 hover:underline sm:text-6xl">
+          <h2 className="text-lg font-medium tracking-normal">Talk to {cfg.agent.name}</h2>
+          <a href={telHref(a.phone)} className="mt-2 block w-fit text-[2.75rem] font-[480] leading-none tracking-[-0.05em] underline-offset-8 hover:underline hover:decoration-2 sm:text-7xl">
             {a.phone}
           </a>
-          <p className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-lg">
-            <Link className="underline underline-offset-4" href="/book">Pick a time to talk</Link>
-            <a className="break-all underline underline-offset-4" href={`mailto:${a.email}`}>{a.email}</a>
+          <p className="mt-7 flex flex-wrap gap-x-7 gap-y-2">
+            <Link className="link inline-flex min-h-11 items-center" href="/book">Pick a time to talk</Link>
+            <a className="link inline-flex min-h-11 items-center break-all" href={`mailto:${a.email}`}>{a.email}</a>
           </p>
         </div>
-        <div className="space-y-3 text-base leading-relaxed md:pt-1">
+        <div className="space-y-4 text-base leading-relaxed text-soft md:pt-1">
           <p>
-            <strong className="block">{a.legalName ?? a.name}</strong>
+            <strong className="block font-strong text-ink">{a.legalName ?? a.name}</strong>
             {a.address && <span className="block">{a.address}</span>}
             {a.licenseLine && <span className="block">{a.licenseLine}</span>}
           </p>
@@ -68,9 +68,9 @@ export function SiteFooter() {
 export function PublicPage({ children, bare }: { children: React.ReactNode; bare?: boolean }) {
   const cfg = getConfig();
   return (
-    <div className={`flex min-h-screen flex-col ${cfg.features.insurance ? "theme-insurance" : ""} bg-page`}>
+    <div className={`flex min-h-screen flex-col bg-page`}>
       <SiteHeader />
-      <main className={`grow ${bare ? "" : "wrap pb-16 pt-8 sm:pb-24 sm:pt-12"}`}>{children}</main>
+      <main className={`grow ${bare ? "" : "wrap pb-20 pt-8 sm:pb-32 sm:pt-16"}`}>{children}</main>
       <SiteFooter />
     </div>
   );
@@ -79,8 +79,8 @@ export function PublicPage({ children, bare }: { children: React.ReactNode; bare
 export function PageTitle({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="max-w-2xl">
-      <h1 className="text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl">{title}</h1>
-      {children && <div className="mt-4 text-lg leading-relaxed text-soft">{children}</div>}
+      <h1 className="title-1">{title}</h1>
+      {children && <div className="mt-5 max-w-prose text-lg leading-relaxed text-soft">{children}</div>}
     </div>
   );
 }

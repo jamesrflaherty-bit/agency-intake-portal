@@ -6,9 +6,9 @@ import { formatPhone } from "@/lib/format";
 import { updateStatusAction } from "../actions";
 
 const LEVEL: Record<Wait["level"], string> = {
-  fresh: "bg-[#2e7d4f] text-white",
-  today: "bg-[#f0c14b] text-ink",
-  late: "bg-[#b3261e] text-white",
+  fresh: "text-good",
+  today: "text-soon",
+  late: "text-late",
 };
 
 const SHOWN = 5;
@@ -17,8 +17,8 @@ const SHOWN = 5;
 export function CallQueue({ queue, now, products }: { queue: Lead[]; now: Date; products: Record<string, string> }) {
   if (!queue.length) {
     return (
-      <section className="rounded-box border border-line bg-white p-6">
-        <h1 className="text-3xl font-extrabold tracking-tight">Nobody is waiting on a call</h1>
+      <section>
+        <h1 className="title-2">Nobody is waiting on a call</h1>
         <p className="mt-2 text-lg text-soft">New leads show up here first, with how long they&apos;ve been waiting.</p>
       </section>
     );
@@ -26,17 +26,17 @@ export function CallQueue({ queue, now, products }: { queue: Lead[]; now: Date; 
   const rest = queue.length - SHOWN;
   return (
     <section>
-      <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+      <h1 className="title-2">
         {queue.length === 1 ? "1 person is waiting to hear from you" : `${queue.length} people are waiting to hear from you`}
       </h1>
       <p className="mt-2 text-lg text-soft">The first business to call back usually wins the customer. Start at the top.</p>
-      <ol className="mt-5 divide-y divide-line overflow-hidden rounded-box border border-line bg-white">
+      <ol className="mt-8 divide-y divide-line border-y border-line">
         {queue.slice(0, SHOWN).map((l, i) => <Row key={l.id} l={l} first={i === 0} now={now} products={products} />)}
       </ol>
       {rest > 0 && (
         <details className="mt-3">
           <summary className="link w-fit cursor-pointer">Show {rest} more waiting</summary>
-          <ol className="mt-3 divide-y divide-line overflow-hidden rounded-box border border-line bg-white">
+          <ol className="mt-3 divide-y divide-line border-y border-line">
             {queue.slice(SHOWN).map((l) => <Row key={l.id} l={l} first={false} now={now} products={products} />)}
           </ol>
         </details>
@@ -50,29 +50,29 @@ function Row({ l, first, now, products }: { l: Lead; first: boolean; now: Date; 
   const w = waitTime(waitingSince(l), now);
   const ask = leadAsk(l, products);
   return (
-    <li className="grid grid-cols-[84px_1fr] md:grid-cols-[112px_1fr_auto]">
-      <p className={`flex flex-col items-center justify-center px-2 py-4 text-center leading-none ${LEVEL[w.level]}`}>
+    <li className="grid grid-cols-[5.5rem_1fr] md:grid-cols-[8rem_1fr_auto]">
+      <p className={`flex items-baseline gap-1.5 pt-5 leading-none ${LEVEL[w.level]}`}>
         <span className="sr-only">Waiting </span>
-        <span className={`font-extrabold tabular-nums ${first ? "text-4xl" : "text-3xl"}`}>{w.amount}</span>
-        {w.unit && <span className="mt-1 text-base font-semibold">{w.unit}</span>}
+        <span className={`font-[480] tracking-[-0.045em] ${first ? "text-5xl" : "text-3xl"}`}>{w.amount}</span>
+        {w.unit && <span className="text-base">{w.unit}</span>}
       </p>
-      <div className="min-w-0 px-4 py-4">
-        <Link href={`/agent/leads/${l.id}`} className={`font-bold underline-offset-4 hover:underline ${first ? "text-2xl" : "text-xl"}`}>
+      <div className="min-w-0 py-5">
+        <Link href={`/agent/leads/${l.id}`} className={`underline-offset-4 hover:underline ${first ? "text-3xl font-display tracking-tight" : "text-xl font-strong tracking-[-0.015em]"}`}>
           {l.firstName} {l.lastName}
         </Link>
-        <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-lg">
+        <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-base text-soft">
           <span>{reminder ? "Signed up for reminders, service may be due" : ask.what || SOURCE_LABELS[l.source]}</span>
-          {ask.value && <span className="font-bold tabular-nums">{ask.value}</span>}
+          {ask.value && <span className="font-strong text-ink">{ask.value}</span>}
         </p>
-        {ask.visit && <p className="mt-0.5 text-base font-semibold text-[#8f1f18]">Asked for a visit</p>}
+        {ask.visit && <p className="mt-0.5 text-base font-strong text-late">Asked for a visit</p>}
       </div>
-      <div className="col-span-2 flex items-center gap-2 px-4 pb-4 pt-3 md:col-span-1 md:py-4 md:pl-0">
+      <div className="col-span-2 flex items-center gap-2 pb-5 md:col-span-1 md:py-5">
         {l.phone ? (
-          <a href={`tel:+1${l.phone}`} className="btn-primary grow whitespace-nowrap md:grow-0" aria-label={`Call ${l.firstName} at ${formatPhone(l.phone)}`}>
-            <PhoneIcon /> Call <span className="hidden tabular-nums md:inline">{formatPhone(l.phone)}</span>
+          <a href={`tel:+1${l.phone}`} className={`${first ? "btn-primary" : "btn-secondary"} grow whitespace-nowrap md:grow-0`} aria-label={`Call ${l.firstName} at ${formatPhone(l.phone)}`}>
+            <PhoneIcon /> Call <span className="hidden md:inline">{formatPhone(l.phone)}</span>
           </a>
         ) : (
-          <a href={`mailto:${l.email}`} className="btn-primary grow md:grow-0" aria-label={`Email ${l.firstName}`}>Email {l.firstName}</a>
+          <a href={`mailto:${l.email}`} className={`${first ? "btn-primary" : "btn-secondary"} grow md:grow-0`} aria-label={`Email ${l.firstName}`}>Email {l.firstName}</a>
         )}
         <form action={updateStatusAction} className="grow md:grow-0">
           <input type="hidden" name="leadId" value={l.id} />

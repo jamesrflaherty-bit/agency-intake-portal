@@ -61,30 +61,30 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const shown = lead.estimates.filter((e, i, all) => !e.ref || !all.slice(i + 1).some((later) => later.ref === e.ref)).reverse();
 
   return (
-    <div className="space-y-6">
+    <div>
       <Link href="/agent" className="link block w-fit">All leads</Link>
 
-      <section className="rounded-box border border-line bg-white">
-        <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1fr_auto]">
+      <section className="mt-5 border-b border-line pb-10 sm:pb-14">
+        <div className="grid gap-8 lg:grid-cols-[1fr_auto]">
           <div className="min-w-0">
-            <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{lead.firstName} {lead.lastName}</h1>
+            <h1 className="title-1">{lead.firstName} {lead.lastName}</h1>
             {(ask.what || ask.value) && (
-              <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-xl">
+              <p className="mt-4 flex flex-wrap items-baseline gap-x-3 text-xl">
                 {ask.what && <span>{ask.what}</span>}
-                {ask.value && <strong className="text-2xl tabular-nums">{ask.value}</strong>}
+                {ask.value && <strong className="font-strong">{ask.value}</strong>}
               </p>
             )}
             {waiting && (
-              <p className="mt-2 text-lg font-semibold text-[#8f1f18]">
+              <p className="mt-1.5 text-late">
                 {ask.visit
                   ? waiting.unit ? `Asked for a visit ${waiting.amount} ${waiting.unit} ago` : "Just asked for a visit"
                   : waiting.unit ? `Waiting ${waiting.amount} ${waiting.unit} to hear from you` : "Just came in"}
               </p>
             )}
-            <div className="mt-5 flex flex-wrap gap-2">
+            <div className="mt-7 flex flex-wrap gap-2">
               {lead.phone && (
                 <a className="btn-primary" href={`tel:+1${lead.phone}`}>
-                  <PhoneIcon /> Call <span className="tabular-nums">{formatPhone(lead.phone)}</span>
+                  <PhoneIcon /> Call <span>{formatPhone(lead.phone)}</span>
                 </a>
               )}
               {lead.phone && lead.smsConsent && !lead.smsOptOut && <a className="btn-secondary" href={`sms:+1${lead.phone}`}>Text</a>}
@@ -96,7 +96,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               {last?.timeline ? `. Timeline: ${last.timeline}` : ""}
             </p>
           </div>
-          <form key={lead.status} action={updateStatusAction} className="self-start rounded-box bg-tint p-4 lg:w-72">
+          <form key={lead.status} action={updateStatusAction} className="self-start rounded-box bg-tint p-5 lg:w-80">
             <input type="hidden" name="leadId" value={lead.id} />
             <label className="field-label" htmlFor="lead-status">Status</label>
             <div className="mb-3"><StatusBadge status={lead.status} /></div>
@@ -108,16 +108,16 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
+      <div className="grid lg:grid-cols-[1fr_22rem] lg:gap-20">
+        <div>
           {shown.length > 0 && (
             <Section title={shown.length > 1 ? "Estimates they sent" : "Estimate they sent"}>
               {shown.map((e, i) => (
                 <div key={`${e.ref}-${i}`} className="border-b border-line py-3 first:pt-0 last:border-0">
-                  <p className="text-xl font-bold text-ink">
+                  <p className="text-lg font-strong text-ink">
                     {e.project}: {usd(e.low)}–{usd(e.high)}
-                    {e.kind === "visit" && <span className="block text-[#8f1f18]">Asked for a visit</span>}
-                    {e.outsideServiceArea && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-base font-medium text-amber-900">Outside service area</span>}
+                    {e.kind === "visit" && <span className="block text-late">Asked for a visit</span>}
+                    {e.outsideServiceArea && <span className="ml-2 text-base font-medium text-soon">Outside service area</span>}
                   </p>
                   <p className="text-base text-soft">
                     {formatDateTime(e.at, tz)}. Ref {e.ref}{e.timeline ? `. Timeline: ${e.timeline}` : ""}{e.zip ? `. ZIP ${e.zip}` : ""}
@@ -150,7 +150,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           )}
 
           {cfg.features.insurance && !lead.intake && lead.calc.length > 0 && (
-            <div className="card text-soft">No intake form yet. They used a calculator. Call them, or send them to <a href="/intake" className="link">the questions page</a>.</div>
+            <div className="py-9 text-soft">No intake form yet. They used a calculator. Call them, or send them to <a href="/intake" className="link">the questions page</a>.</div>
           )}
 
           {lead.intake && (
@@ -234,7 +234,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           )}
         </div>
 
-        <aside className="space-y-6">
+        <aside>
           <Section title="Notes">
             <form action={addNoteAction} className="space-y-2">
               <input type="hidden" name="leadId" value={lead.id} />
@@ -333,7 +333,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             {!(lead.emailOptOut && lead.smsOptOut) && (
               <form action={stopMessagesAction} className="mt-3">
                 <input type="hidden" name="leadId" value={lead.id} />
-                <button className="text-base font-medium text-red-800 hover:underline">Stop all automated messages</button>
+                <button className="text-base font-medium text-late hover:underline">Stop all automated messages</button>
               </form>
             )}
           </Section>
@@ -345,8 +345,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="card">
-      <h2 className="mb-3 text-xl font-bold">{title}</h2>
+    <section className="border-b border-line py-9 last:border-0">
+      <h2 className="title-3 mb-4">{title}</h2>
       {children}
     </section>
   );

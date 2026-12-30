@@ -159,7 +159,7 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
     setF((s) => ({ ...s, [section]: { ...s[section], ...patch } }));
 
   return (
-    <div className="card">
+    <div>
       <Progress step={step} />
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={website} onChange={(e) => setWebsite(e.target.value)} />
 
@@ -172,7 +172,7 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
         }}
         className="mt-6 space-y-5"
       >
-        <h2 className="text-3xl font-extrabold tracking-tight text-ink">{STEPS[step]}</h2>
+        <h2 className="title-2">{STEPS[step]}</h2>
 
         {step === 0 && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -421,8 +421,8 @@ function Progress({ step }: { step: number }) {
         </span>
         <span>{STEPS[step]}</span>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-tint" role="progressbar" aria-label="Steps completed" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
-        <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+      <div className="mt-3 h-0.5 overflow-hidden bg-line" role="progressbar" aria-label="Steps completed" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
+        <div className="h-full bg-ink transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
       </div>
     </div>
   );
@@ -513,7 +513,7 @@ function Repeater<T>({
         <div key={i} className="relative rounded-box border border-line bg-tint p-4 pt-8">
           <button
             type="button"
-            className="absolute right-3 top-2 text-base font-medium text-soft hover:text-red-700"
+            className="absolute right-3 top-2 text-base font-medium text-soft hover:text-late"
             onClick={() => onChange(items.filter((_, j) => j !== i))}
           >
             Remove
@@ -535,7 +535,7 @@ function Summary({ label, value, onEdit }: { label: string; value: string; onEdi
         <dt className="text-soft">{label}</dt>
         <dd className="font-medium text-ink">{value}</dd>
       </div>
-      <button type="button" onClick={onEdit} className="text-base font-semibold text-link hover:underline">
+      <button type="button" onClick={onEdit} className="text-base font-strong text-link hover:underline">
         Edit
       </button>
     </div>

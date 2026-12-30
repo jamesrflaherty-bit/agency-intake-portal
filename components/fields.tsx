@@ -79,9 +79,9 @@ export function NumberField({
 
 export function ResultRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={`flex items-baseline justify-between gap-4 py-2 ${strong ? "border-t border-line pt-3 font-bold text-ink" : "text-ink"}`}>
+    <div className={`flex items-baseline justify-between gap-4 py-2 ${strong ? "border-t border-line pt-3 font-strong text-ink" : "text-ink"}`}>
       <dt>{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
+      <dd>{value}</dd>
     </div>
   );
 }

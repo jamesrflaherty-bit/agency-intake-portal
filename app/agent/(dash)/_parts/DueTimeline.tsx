@@ -1,6 +1,6 @@
 import { addDays, daysBetween, prettyDate, type SepticSystem } from "@/lib/septic";
 
-const COL = { overdue: "#b3261e", soon: "#8a5a12", later: "#2f5d3a" };
+const COL = { overdue: "#a63327", soon: "#b98a2c", later: "#4d7f63" };
 const WEEKS = 13;
 
 /** Same colours in the chart and beside each row of the list. */
@@ -25,33 +25,33 @@ export function DueTimeline({ systems, todayIso }: { systems: SepticSystem[]; to
   const Stack = ({ list }: { list: SepticSystem[] }) => (
     <div className="flex h-full flex-col-reverse overflow-hidden items-stretch gap-[2px]">
       {list.map((s) => (
-        <div key={s.id} title={`${s.firstName} ${s.lastName}, ${prettyDate(s.nextDueDate!)}`} className="max-h-6 min-h-[3px] flex-1 rounded-[3px]" style={{ background: dueColor(s.nextDueDate, todayIso) }} />
+        <div key={s.id} title={`${s.firstName} ${s.lastName}, ${prettyDate(s.nextDueDate!)}`} className="max-h-3.5 min-h-[3px] flex-1 rounded-[2px]" style={{ background: dueColor(s.nextDueDate, todayIso) }} />
       ))}
     </div>
   );
   return (
     <div>
       <div aria-hidden="true">
-        <div className="grid gap-1" style={{ gridTemplateColumns: `1.6fr repeat(${WEEKS}, 1fr)`, height: Math.min(200, Math.max(64, tallest * 26)) }}>
+        <div className="grid gap-1" style={{ gridTemplateColumns: `1.6fr repeat(${WEEKS}, 1fr)`, height: Math.min(200, Math.max(48, tallest * 16)) }}>
           <div className="mr-2 h-full"><Stack list={overdue} /></div>
           {weeks.map((w, i) => <Stack key={i} list={w} />)}
         </div>
         <div className="grid gap-1 text-base" style={{ gridTemplateColumns: `1.6fr repeat(${WEEKS}, 1fr)` }}>
-          <span className="mr-2 border-t-2 border-ink pt-1">Late</span>
-          <span className="col-span-4 border-t-2 border-ink pt-1">Today</span>
-          <span className="col-span-5 border-t-2 border-ink pt-1">30 days</span>
-          <span className="col-span-4 border-t-2 border-ink pt-1">60 days</span>
+          <span className="mr-2 border-t border-ink pt-2">Late</span>
+          <span className="col-span-4 border-t border-ink pt-2">Today</span>
+          <span className="col-span-5 border-t border-ink pt-2">30 days</span>
+          <span className="col-span-4 border-t border-ink pt-2">60 days</span>
         </div>
       </div>
-      <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-lg">
+      <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-base">
         {[
           { c: COL.overdue, n: overdue.length, t: "overdue" },
           { c: COL.soon, n: in30, t: "due in the next 30 days" },
           { c: COL.later, n: later, t: "due in 31 to 90 days" },
         ].map((x) => (
           <li key={x.t} className="flex items-center gap-2">
-            <span aria-hidden="true" className="size-4 rounded-[3px]" style={{ background: x.c }} />
-            <span><strong className="tabular-nums">{x.n}</strong> {x.t}</span>
+            <span aria-hidden="true" className="size-2.5 rounded-[2px]" style={{ background: x.c }} />
+            <span><strong>{x.n}</strong> {x.t}</span>
           </li>
         ))}
       </ul>

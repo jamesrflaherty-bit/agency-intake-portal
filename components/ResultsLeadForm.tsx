@@ -43,8 +43,8 @@ export function ResultsLeadForm({ calculator, inputs, smsConsentText, agencyName
 
   if (state === "done") {
     return (
-      <div className="card border-l-8 border-l-[#0f7a5f]">
-        <h3 className="text-xl font-bold text-ink">Thanks, {firstName}! Your results are on the way.</h3>
+      <div className="card">
+        <h3 className="text-xl font-strong text-ink">Thanks, {firstName}! Your results are on the way.</h3>
         <p className="mt-1 text-ink">
           Want a real recommendation? Share a few more details and pick a time to talk with {agencyName}.
         </p>
@@ -59,7 +59,7 @@ export function ResultsLeadForm({ calculator, inputs, smsConsentText, agencyName
   return (
     <form onSubmit={submit} className="card space-y-4">
       <div>
-        <h3 className="text-xl font-bold text-ink">Want a copy, and a second opinion?</h3>
+        <h3 className="text-xl font-strong text-ink">Want a copy, and a second opinion?</h3>
         <p className="mt-1 text-base text-soft">We&apos;ll email your numbers and an agent from {agencyName} can follow up. No obligation.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

@@ -42,16 +42,16 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   ];
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-16 sm:space-y-24">
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xl font-bold">{monthLabel(month)}{month === current && " so far"}</p>
+          <p className="text-lg text-soft">{monthLabel(month)}{month === current && " so far"}</p>
           <nav aria-label="Month" className="flex flex-wrap gap-2">
             <Link className="btn-secondary btn-sm" href={`/agent/report?month=${prev}`}>{monthLabel(prev)}</Link>
             {month < current && <Link className="btn-secondary btn-sm" href={`/agent/report?month=${next}`}>{monthLabel(next)}</Link>}
           </nav>
         </div>
-        <h1 className="mt-4 max-w-4xl text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl">
+        <h1 className="title-1 mt-4 max-w-4xl">
           {n.newLeads === 0
             ? "No new leads this month"
             : `${n.newLeads} new ${n.newLeads === 1 ? "lead" : "leads"}${value ? `, worth about ${usd(n.estimatedPipeline)}` : ""}`}
@@ -67,8 +67,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
       {n.bySource.length > 0 && (
         <section>
-          <h2 className="text-2xl font-extrabold tracking-tight">Where they came from</h2>
-          <table className="mt-4 w-full max-w-3xl text-lg">
+          <h2 className="title-2">Where they came from</h2>
+          <table className="mt-6 w-full max-w-3xl">
             <thead className="sr-only"><tr><th scope="col">Source</th><th scope="col">Leads</th></tr></thead>
             <tbody>
               {n.bySource.map((s) => (
@@ -76,8 +76,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
                   <th scope="row" className="py-1.5 pr-4 text-left font-normal sm:w-56">{SOURCE_LABELS[s.source as LeadSource] ?? s.source}</th>
                   <td className="py-1.5">
                     <div className="flex items-center gap-3">
-                      <div aria-hidden="true" className="h-6 rounded-r-[4px] bg-[#2a516f]" style={{ width: `${(s.n / most) * 85}%` }} />
-                      <span className="font-bold tabular-nums">{s.n}</span>
+                      <div aria-hidden="true" className="h-2 rounded-r-[3px] bg-[#2a516f]" style={{ width: `${(s.n / most) * 85}%` }} />
+                      <span className="font-strong">{s.n}</span>
                     </div>
                   </td>
                 </tr>
@@ -88,12 +88,12 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       )}
 
       <section>
-        <h2 className="text-2xl font-extrabold tracking-tight">What happened next</h2>
-        <dl className="mt-4 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="title-2">What happened next</h2>
+        <dl className="mt-7 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
           {facts.map((t) => (
-            <div key={t.k} className="border-t-4 border-brand pt-3">
-              <dt className="text-lg">{t.k}</dt>
-              <dd className="text-4xl font-extrabold tabular-nums">{t.v}</dd>
+            <div key={t.k} className="border-t border-line pt-4">
+              <dt>{t.k}</dt>
+              <dd className="mt-1 text-5xl font-[480] tracking-[-0.045em]">{t.v}</dd>
               {t.note && <dd className="text-base text-soft">{t.note}</dd>}
             </div>
           ))}
@@ -101,8 +101,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       </section>
 
       <section>
-        <h2 className="text-2xl font-extrabold tracking-tight">Everyone in your pipeline today</h2>
-        <div className="mt-4"><Pipeline totals={totals} showValue={cfg.features.estimator} /></div>
+        <h2 className="title-2">Everyone in your pipeline today</h2>
+        <div className="mt-7"><Pipeline totals={totals} showValue={cfg.features.estimator} /></div>
       </section>
 
       <p className="text-base text-soft">

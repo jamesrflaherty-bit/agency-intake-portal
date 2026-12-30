@@ -22,7 +22,7 @@ export function EstimatorEmbed({ url, title }: { url: string; title: string }) {
   }, [url]);
   return (
     <div>
-      <div className="overflow-hidden rounded-box border border-line bg-white">
+      <div className="overflow-hidden border-y border-line bg-page max-sm:-mx-5 sm:rounded-box sm:border">
         <iframe ref={frame} src={listening ? url : undefined} title={title} className="block w-full border-0" style={{ height }} />
       </div>
       <p className="mt-3 text-base text-soft">

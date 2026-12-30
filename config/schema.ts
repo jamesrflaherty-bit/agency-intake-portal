@@ -64,10 +64,10 @@ export const clientConfigSchema = z.object({
     primaryDark: hex,
     accent: hex,
     /**
-     * Typeface for the public pages. "overpass" grew out of US highway signs; "atkinson" was drawn for
-     * low-vision readers. Left out: atkinson for insurance, overpass for the trades.
+     * Typeface for the public pages. "mona" is the standard one. "overpass" grew out of US highway
+     * signs; "atkinson" was drawn for low-vision readers.
      */
-    font: z.enum(["overpass", "atkinson"]).optional(),
+    font: z.enum(["mona", "overpass", "atkinson"]).optional(),
   }),
   booking: z.object({
     /** Calendly / Cal.com / Google appointment page. */

@@ -81,7 +81,7 @@ npm run lint      # type-check
 ## Onboard a new business
 
 1. Copy the closest demo config in `config/clients/` to `config/clients/<their-slug>.ts` and register it in `config/index.ts`.
-2. Fill in their name, phone, license line, brand colors, booking URL, products, health questions, consents and message templates. Contractors can start from the shared messages in `config/shared/contractor-messages.ts`. Text on brand colors is checked for contrast and adjusted automatically. `branding.font` picks the typeface (`overpass` or `atkinson`). **The agency approves every piece of customer-facing copy**, especially the disclaimers and the SMS consent text.
+2. Fill in their name, phone, license line, brand colors, booking URL, products, health questions, consents and message templates. Contractors can start from the shared messages in `config/shared/contractor-messages.ts`. Text on brand colors is checked for contrast and adjusted automatically. `branding.font` picks the typeface (`mona` unless you say otherwise, `overpass`, or `atkinson` for low-vision readers). The scale-model pictures in `public/models` are made with `tools/photos.html` in the estimator project (`?id=yard-mound-65`, `?id=home`) and don't change with the client. **The agency approves every piece of customer-facing copy**, especially the disclaimers and the SMS consent text.
 3. Run `npm test`. The config is validated at startup, so a typo, such as a template referenced but not defined, fails loudly.
 4. Deploy (below) with `CLIENT_SLUG=<their-slug>`.
 

@@ -44,20 +44,20 @@ export function RetirementCalculator({ assumptions, smsConsentText, agencyName }
   const missing = r.onTrack ? 0 : r.monthlyGap;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_420px] lg:items-start">
-      <div className="card space-y-9">
+    <div className="grid gap-12 lg:grid-cols-[1fr_30rem] lg:gap-16 lg:items-start">
+      <div className="space-y-12">
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-3 text-xl font-bold text-ink">Timeline</legend>
+          <legend className="title-3 mb-4">Timeline</legend>
           <NumberField label="Your age today" min={18} max={100} value={v.currentAge} onChange={set("currentAge")} />
           <NumberField label="Age you want to retire" min={40} max={85} value={v.retirementAge} onChange={set("retirementAge")} />
         </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-3 text-xl font-bold text-ink">Savings</legend>
+          <legend className="title-3 mb-4">Savings</legend>
           <MoneyField label="Retirement savings today" hint="401(k), IRA, brokerage, etc." value={v.currentSavings} onChange={set("currentSavings")} />
           <MoneyField label="You add each month" hint="Include any employer match" value={v.monthlyContribution} onChange={set("monthlyContribution")} />
         </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-3 text-xl font-bold text-ink">Monthly income in retirement, in today&apos;s dollars</legend>
+          <legend className="title-3 mb-4">Monthly income in retirement, in today&apos;s dollars</legend>
           <div className="sm:col-span-2">
             <MoneyField label="Monthly income you'd like" hint="Many people aim for 70–80% of their current take-home pay" value={v.desiredMonthlyIncome} onChange={set("desiredMonthlyIncome")} />
           </div>
@@ -70,20 +70,20 @@ export function RetirementCalculator({ assumptions, smsConsentText, agencyName }
         </p>
       </div>
 
-      <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-        <div className="card">
+      <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+        <div className="rounded-box bg-studio p-6 [--tint:#d5d7d3] sm:p-9">
           <div aria-live="polite">
             {!started ? (
               <p className="text-lg">Enter the monthly income you&apos;d like in retirement to see how it compares.</p>
             ) : r.onTrack ? (
               <>
-                <p className="text-4xl font-extrabold tracking-tight">On track</p>
+                <p className="title-2">On track</p>
                 <p className="mt-2 text-lg text-soft">Your projected income covers your goal under these assumptions.</p>
               </>
             ) : (
               <>
-                <p className="text-lg font-semibold text-soft">Short each month by</p>
-                <p className="text-5xl font-extrabold tabular-nums tracking-tight">{usd(r.monthlyGap)}</p>
+                <p className="text-lg text-soft">Short each month by</p>
+                <p className="mt-1 text-6xl font-[480] leading-none tracking-[-0.05em]">{usd(r.monthlyGap)}</p>
               </>
             )}
           </div>

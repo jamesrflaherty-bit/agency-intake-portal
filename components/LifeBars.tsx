@@ -2,7 +2,7 @@ import type { LifeResult } from "@/lib/calc/life";
 import { BarKey, CompareBars, MONEY_COLORS as C, type Segment } from "./CompareBars";
 
 /** What a family would need, part by part, against the insurance and savings they already have. */
-export function LifeBars({ result, tall, showKey = true, haveLabel }: { result: LifeResult; tall?: boolean; showKey?: boolean; haveLabel: string }) {
+export function LifeBars({ result, showKey = true, haveLabel }: { result: LifeResult; showKey?: boolean; haveLabel: string }) {
   const b = result.breakdown;
   const need: Segment[] = [
     { key: "income", label: "Income", value: b.income, color: C.income },
@@ -15,10 +15,9 @@ export function LifeBars({ result, tall, showKey = true, haveLabel }: { result: 
   return (
     <div className="space-y-6">
       <CompareBars
-        tall={tall}
         rows={[
           { label: "What your family would need", segments: need },
-          { label: haveLabel, segments: [have], missing: Math.max(0, result.totalNeed - result.offsets), missingLabel: tall ? "Still to cover" : undefined },
+          { label: haveLabel, segments: [have], missing: Math.max(0, result.totalNeed - result.offsets) },
         ]}
       />
       {showKey && <BarKey items={need.filter((s) => s.value > 0)} />}
