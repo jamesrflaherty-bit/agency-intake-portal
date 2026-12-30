@@ -147,7 +147,7 @@ function Drawing({ l, type, used, className }: { l: Layout; type: SystemType; us
       {/* Names */}
       <text {...t} x={riser} y={148} fill="#1b2126">Lid</text>
       <text {...t} x={mid} y={inner.bottom - 10 - Math.max(0, sludge - 34) / 2} fill="#fff">Sludge</text>
-      <text {...t} x={(tx + tx2) / 2} y={450} fill="#fff" stroke={M.shale} strokeWidth="6" paintOrder="stroke">Septic tank</text>
+      <text {...t} textAnchor={type === "aerobic" ? "start" : "end"} x={type === "aerobic" ? riser + 34 : riser - 34} y={216} fill="#fff" stroke={M.topsoil} strokeWidth="6" paintOrder="stroke">Septic tank</text>
       <text {...t} x={(fx + fx2) / 2} y={mound ? 214 : sand ? 392 : 360} fill="#fff">{fieldLabel}</text>
     </svg>
   );

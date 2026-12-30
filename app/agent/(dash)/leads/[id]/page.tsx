@@ -57,6 +57,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const ask = leadAsk(lead, productLabel);
   const waiting = callQueue([lead], new Set(systems.some((s) => needsCall(s)) ? [lead.id] : [])).length > 0 ? waitTime(waitingSince(lead), new Date()) : null;
   const last = lead.estimates[lead.estimates.length - 1];
+  // Asking for a visit sends the same estimate again. Show each one once, newest first.
+  const shown = lead.estimates.filter((e, i, all) => !e.ref || !all.slice(i + 1).some((later) => later.ref === e.ref)).reverse();
 
   return (
     <div className="space-y-6">
@@ -108,9 +110,9 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
-          {lead.estimates.length > 0 && (
-            <Section title={lead.estimates.length > 1 ? "Estimates they sent" : "Estimate they sent"}>
-              {[...lead.estimates].reverse().map((e, i) => (
+          {shown.length > 0 && (
+            <Section title={shown.length > 1 ? "Estimates they sent" : "Estimate they sent"}>
+              {shown.map((e, i) => (
                 <div key={`${e.ref}-${i}`} className="border-b border-line py-3 first:pt-0 last:border-0">
                   <p className="text-xl font-bold text-ink">
                     {e.project}: {usd(e.low)}–{usd(e.high)}
