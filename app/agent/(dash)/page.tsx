@@ -6,6 +6,9 @@ import { listSystems, needsCall } from "@/lib/septic";
 import { formatDate, formatPhone } from "@/lib/format";
 import { Pipeline } from "@/components/Pipeline";
 import { CallQueue } from "./_parts/CallQueue";
+import { FollowUps } from "./_parts/FollowUps";
+import { heldProducts, listPartners, openFollowUps } from "@/lib/crm";
+import { today } from "@/lib/septic-dates";
 import { addLeadAction } from "./actions";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -26,7 +29,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     return `/agent${qs.size ? `?${qs}` : ""}#leads`;
   };
 
+  const todayIso = today(now, cfg.agency.timezone);
+  const [follow, partners, held] = cfg.features.crm ? await Promise.all([openFollowUps(), listPartners(), heldProducts()]) : [[], [], new Map<string, string>()];
+  const dueNow = follow.filter((f) => f.due <= todayIso);
+
   const filtered = !!status || !!sp.q;
+  const listed = leads.slice(0, 200);
   const share = cfg.features.estimator && cfg.estimator?.publicUrl
     ? { href: cfg.estimator.publicUrl, label: "Open your estimator", text: "They show up here the moment someone sends an estimate. Put the estimator link on your website, Google listing and truck." }
     : cfg.features.septic
@@ -36,6 +44,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-20">
       {!filtered && total > 0 && <CallQueue queue={callQueue(leads, due)} now={now} products={productLabel} />}
+
+      {!filtered && dueNow.length > 0 && (
+        <section>
+          <h2 className="title-2">{dueNow.length === 1 ? "1 follow-up due" : `${dueNow.length} follow-ups due`}</h2>
+          <div className="mt-6"><FollowUps items={dueNow} todayIso={todayIso} /></div>
+        </section>
+      )}
 
       {total === 0 ? (
         <section className="rounded-box border border-line bg-white p-6 sm:p-10">
@@ -71,11 +86,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <table className="mt-8 hidden w-full border-collapse border-y border-line text-left text-base md:table">
                 <thead className="border-b border-line text-soft">
                   <tr>
-                    {["Name", "Asked about", "Status", "Came from", "Came in"].map((h) => <th key={h} scope="col" className="py-3 pr-6 font-normal">{h}</th>)}
+                    {["Name", cfg.features.crm ? "Product" : "Asked about", "Status", "Came from", "Came in"].map((h) => <th key={h} scope="col" className="py-3 pr-6 font-normal">{h}</th>)}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {leads.map((l) => {
+                  {listed.map((l) => {
                     const ask = leadAsk(l, productLabel);
                     return (
                       <tr key={l.id} className="align-top hover:bg-tint">
@@ -84,7 +99,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                           <span className="block text-soft">{l.phone ? formatPhone(l.phone) : l.email}</span>
                         </td>
                         <td className="py-4 pr-6">
-                          {ask.what || <span className="text-soft">Not said</span>}
+                          {ask.what || held.get(l.id) || <span className="text-soft">Not said</span>}
                           {ask.value && <span className="block font-strong">{ask.value}</span>}
                         </td>
                         <td className="py-4 pr-6">
@@ -99,7 +114,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 </tbody>
               </table>
               <ul className="mt-6 divide-y divide-line border-y border-line md:hidden">
-                {leads.map((l) => {
+                {listed.map((l) => {
                   const ask = leadAsk(l, productLabel);
                   return (
                     <li key={l.id}>
@@ -109,7 +124,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                           <StatusBadge status={l.status} />
                         </span>
                         <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-base">
-                          <span>{ask.what || SOURCE_LABELS[l.source]}{ask.value && <strong className="ml-2">{ask.value}</strong>}</span>
+                          <span>{ask.what || held.get(l.id) || SOURCE_LABELS[l.source]}{ask.value && <strong className="ml-2">{ask.value}</strong>}</span>
                           <span className="text-soft">{formatDate(l.createdAt, cfg.agency.timezone)}</span>
                         </span>
                       </Link>
@@ -117,9 +132,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   );
                 })}
               </ul>
+              {leads.length > listed.length && <p className="mt-4 text-base text-soft">These are the newest {listed.length} of {leads.length}. Search by name, email or phone to find anyone.</p>}
             </>
           )}
         </section>
+      )}
+
+      {cfg.features.crm && (
+        <p className="flex flex-wrap gap-2">
+          <Link href="/agent/import" className="btn-secondary">Bring in your client list</Link>
+          {total > 0 && <a href="/agent/export" className="btn-secondary">Export to a spreadsheet</a>}
+        </p>
       )}
 
       <details className="card" open={!!sp.error}>
@@ -135,15 +158,23 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <form action={addLeadAction} className="mt-4 grid gap-4 sm:grid-cols-2">
           <Input name="firstName" label="First name" required />
           <Input name="lastName" label="Last name" />
-          <Input name="email" label="Email" type="email" required />
+          <Input name="email" label={cfg.features.crm ? "Email (or phone)" : "Email"} type="email" required={!cfg.features.crm} />
           <Input name="phone" label="Phone" type="tel" />
           <label className="field-label">
             Status
-            <select name="status" defaultValue="client" className="field-input mt-1 font-normal">
+            <select name="status" defaultValue={cfg.features.crm ? "new" : "client"} className="field-input mt-1 font-normal">
               {LEAD_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
             </select>
           </label>
-          <span />
+          {partners.length > 0 ? (
+            <label className="field-label">
+              Referred by
+              <select name="partnerId" className="field-input mt-1 font-normal">
+                <option value="">Nobody</option>
+                {[...partners].sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          ) : <span />}
           {cfg.features.insurance && (
             <>
               <Input name="reviewDate" label="Annual review date" type="date" />

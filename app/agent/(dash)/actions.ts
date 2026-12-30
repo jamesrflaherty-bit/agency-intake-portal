@@ -7,6 +7,7 @@ import { requireAgent } from "@/lib/auth";
 import { addNote, audit, LEAD_STATUSES, setOptOut, updateContact, updateLead, upsertLead } from "@/lib/leads";
 import { dispatchDue, enqueueReviewRequest } from "@/lib/notify/nurture";
 import { getConfig } from "@/config";
+import { addContact } from "@/lib/crm";
 import { phoneSchema } from "@/lib/intake-schema";
 import { looksSensitive } from "@/lib/ssn-guard";
 
@@ -75,7 +76,8 @@ export async function stopMessagesAction(formData: FormData) {
 const manualLead = z.object({
   firstName: z.string().trim().min(1).max(60),
   lastName: z.string().trim().max(60).optional().default(""),
-  email: z.email(),
+  email: z.union([z.literal(""), z.email()]),
+  partnerId: z.union([z.literal(""), z.uuid()]).optional().default(""),
   phone: z.union([z.literal(""), phoneSchema]).optional().default(""),
   status: z.enum(LEAD_STATUSES),
   reviewDate: date.optional().default(""),
@@ -88,8 +90,12 @@ export async function addLeadAction(formData: FormData) {
   const parsed = manualLead.safeParse(Object.fromEntries(formData));
   if (!parsed.success) redirect(`/agent?error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Invalid")}`);
   const d = parsed.data;
+  const crm = getConfig().features.crm;
+  if (!d.email && !(crm && d.phone)) redirect(`/agent?error=${encodeURIComponent(crm ? "Enter a phone number or an email." : "Enter an email.")}`);
   // Agent-entered contacts never get SMS: there's no recorded consent.
-  const { id: leadId } = await upsertLead({ source: "manual", firstName: d.firstName, lastName: d.lastName || undefined, email: d.email, phone: d.phone || undefined, trusted: true });
+  const { id: leadId } = crm
+    ? await addContact({ ...d, source: d.partnerId ? "referral" : "manual" })
+    : await upsertLead({ source: "manual", firstName: d.firstName, lastName: d.lastName || undefined, email: d.email, phone: d.phone || undefined, trusted: true });
   await updateLead(leadId, { status: d.status, reviewDate: d.reviewDate || null, policyAnniversary: d.policyAnniversary || null }, { countWin: false });
   await audit(agent.id, "added_lead", leadId);
   redirect(`/agent/leads/${leadId}`);

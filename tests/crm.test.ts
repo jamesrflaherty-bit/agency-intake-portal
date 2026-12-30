@@ -1,0 +1,128 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
+
+process.env.PGLITE_DIR = "memory";
+process.env.DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+process.env.CLIENT_SLUG = "jp-flaherty";
+
+const { query } = await import("@/lib/db");
+const leads = await import("@/lib/leads");
+const crm = await import("@/lib/crm");
+const rules = await import("@/lib/crm-rules");
+const nurture = await import("@/lib/notify/nurture");
+const { getConfig } = await import("@/config");
+
+beforeAll(async () => { await query("select 1"); });
+
+const LIST = [
+  "Client Name,Phone,E-mail,SSN,Policy Type,Carrier,Face Amount,Issue Date,Maturity Date",
+  '"Example, Pat",(330) 555-0101,,123-45-6789,MYGA,Sample Life,"$50,000",3/9/22,3/9/2027',
+  "Lee Sample,1-330-555-0102,LEE@example.com,,20 Year Term,Sample Life,250000,2010-01-15,1/15/2030",
+  "Bad Date,3305550103,,,Annuity,,100,,2/30/2027",
+  "No Reach,,,,,,,,",
+  "Sam 123-45-6789,3305550104,,,,,,,",
+].join("\r\n");
+
+describe("client list import", () => {
+  it("reads messy spreadsheets and refuses what it can't use", () => {
+    const p = rules.planImport(LIST);
+    expect(p.ignored).toEqual(["SSN"]);
+    expect(p.rows.map((r) => [r.firstName, r.lastName, r.phone, r.kind, r.amount, r.keyDate])).toEqual([
+      ["Pat", "Example", "3305550101", "annuity", 50000, "2027-03-09"],
+      ["Lee", "Sample", "3305550102", "term", 250000, "2030-01-15"],
+    ]);
+    expect(p.problems.map((x) => x.line)).toEqual([4, 5, 6]);
+  });
+
+  it("sends only the columns that get saved, and they read back the same", () => {
+    const { rows } = rules.planImport(LIST);
+    const parts = rules.importChunks(rows);
+    expect(parts.join()).not.toContain("6789");
+    expect(rules.planImport(parts[0]).rows).toEqual(rows);
+    expect(rules.importChunks(Array.from({ length: 250 }, () => rows[0]))).toHaveLength(3);
+  });
+
+  it("reads tabs, quotes and a heading problem", () => {
+    expect(rules.parseCsv('a\tb\n"x ""y"""\t2')).toEqual([["a", "b"], ['x "y"', "2"]]);
+    expect(rules.planImport("foo,bar\n1,2").problems[0].line).toBe(1);
+    expect(rules.planImport("")).toEqual({ rows: [], problems: [], ignored: [] });
+  });
+
+  it("saves encrypted, and running it twice adds nothing", async () => {
+    const { rows } = rules.planImport(LIST);
+    expect(await crm.importClients(rows)).toEqual({ added: 2, matched: 0, policies: 2 });
+    expect(await crm.importClients(rows)).toEqual({ added: 0, matched: 2, policies: 0 });
+    const raw = JSON.stringify([await query("select * from leads"), await query("select * from policies")]);
+    for (const secret of ["Pat", "3305550101", "Sample Life"]) expect(raw).not.toContain(secret);
+    const pat = (await leads.listLeads({ search: "example, pat".split(", ")[1] }))[0];
+    expect([pat.status, pat.source, pat.email]).toEqual(["client", "import", ""]);
+    // Existing clients aren't reported as won this month, and get no welcome message.
+    expect(await query("select 1 from wins")).toHaveLength(0);
+    expect(await query("select 1 from messages")).toHaveLength(0);
+  });
+});
+
+describe("contacts", () => {
+  it("keeps a couple with one phone as two people, and fills in a missing email", async () => {
+    const a = await crm.addContact({ firstName: "Ann", phone: "3305550110", source: "manual", status: "new" });
+    const b = await crm.addContact({ firstName: "Bob", phone: "3305550110", source: "manual", status: "new" });
+    expect(a.id).not.toBe(b.id);
+    const again = await crm.addContact({ firstName: "ann", phone: "3305550110", email: "ann@example.com", source: "manual", status: "client" });
+    expect(again).toEqual({ id: a.id, isNew: false });
+    const ann = (await leads.getLead(a.id))!;
+    expect([ann.email, ann.status]).toEqual(["ann@example.com", "new"]);
+    expect((await leads.upsertLead({ source: "intake", firstName: "Ann", email: "ann@example.com" })).id).toBe(a.id);
+  });
+
+  it("never emails someone without an address", async () => {
+    const { id } = await crm.addContact({ firstName: "Nomail", phone: "3305550111", source: "manual", status: "client" });
+    await leads.updateLead(id, { reviewDate: new Date().toISOString().slice(0, 10) }, { countWin: false });
+    await nurture.scheduleAnniversaryReminders(new Date(), getConfig());
+    await nurture.dispatchDue(new Date(Date.now() + 1000), getConfig());
+    const m = await query<{ status: string; detail: string }>("select status, detail from messages where lead_id = $1", [id]);
+    expect(m).toEqual([{ status: "skipped", detail: "no email address" }]);
+  });
+});
+
+describe("coming up", () => {
+  it("lists an annuity four months out and a term policy a year out, until they're handled", async () => {
+    const find = async (day: string) => (await crm.comingUp(day)).now.map((o) => o.lead.firstName);
+    expect(await find("2026-11-08")).toEqual([]);
+    expect(await find("2026-11-09")).toEqual(["Pat"]);
+    expect(await find("2029-01-15")).toEqual(["Pat", "Lee"]);
+    const o = (await crm.comingUp("2027-03-10")).now[0];
+    expect(rules.keyDateText(o.policy, "2027-03-10")).toBe("Guarantee ended 1 day ago");
+    await crm.setPolicyHandled(o.policy.id, true);
+    expect(await find("2027-03-10")).toEqual([]);
+    await crm.setPolicyHandled(o.policy.id, false);
+    await leads.updateLead(o.lead.id, { status: "closed_lost" });
+    expect(await find("2027-03-10")).toEqual([]);
+  });
+});
+
+describe("partners and follow-ups", () => {
+  it("adds a list once, logs a visit and sets the next one", async () => {
+    const rows = rules.planPartners('name,type,city,phone,website,why\n"Smith & Co, CPAs",CPA,Wadsworth,(330) 555-0120,https://example.com,Taxes\nBad Link,Attorney,Medina,,javascript:alert(1),\n');
+    expect(rows[1].website).toBe("");
+    expect(await crm.addPartners(rows)).toBe(2);
+    expect(await crm.addPartners(rules.planPartners("Business,Phone\nSmith and Co CPA,330 555 0120"))).toBe(0);
+    const p = (await crm.listPartners()).find((x) => x.name.startsWith("Smith"))!;
+    const agent = (await query<{ id: string }>("insert into agents (email, name, password_hash) values ('a@example.com','A','x') returning id"))[0].id;
+    await crm.logTouch(p.id, agent, { how: "visit", body: "Met Dana", stage: "met", contact: "Dana", next: "2027-01-05" });
+    await crm.logTouch(p.id, agent, { how: "call", body: "", stage: "referring", contact: "Dana", next: "2027-02-05" });
+    const open = await crm.openFollowUps();
+    expect(open.map((f) => [f.who, f.due, f.phone])).toEqual([["Smith & Co, CPAs", "2027-02-05", "3305550120"]]);
+    await crm.setPartnerDoNotCall(p.id, true);
+    expect((await crm.openFollowUps())[0].phone).toBe("");
+    const r = await crm.addContact({ firstName: "Ref", phone: "3305550130", source: "referral", status: "new", partnerId: p.id });
+    const after = (await crm.listPartners()).find((x) => x.id === p.id)!;
+    expect([after.referrals, after.stage, after.contact, after.touches.length]).toEqual([1, "referring", "Dana", 2]);
+    expect(JSON.stringify(await query("select * from partner_touches"))).not.toContain("Dana");
+    await crm.addFollowUp({ leadId: r.id }, "2027-01-02", "Call back");
+    const f = (await crm.openFollowUps({ leadId: r.id }))[0];
+    await crm.moveFollowUp(f.id, "2027-01-09");
+    expect((await crm.openFollowUps({ leadId: r.id }))[0].due).toBe("2027-01-09");
+    await crm.finishFollowUp(f.id);
+    expect(await crm.openFollowUps({ leadId: r.id })).toEqual([]);
+  });
+});

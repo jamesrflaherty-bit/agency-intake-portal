@@ -80,10 +80,11 @@ export const clientConfigSchema = z.object({
    *  - insurance: life/retirement calculators and the intake form
    *  - estimator: accepts leads from the concrete (or other) cost estimator widget
    *  - septic: homeowner reminder sign-up and the service-due / report-deadline board
+   *  - crm: policies with their key dates, follow-ups, referral partners and client-list import
    */
   features: z
-    .object({ insurance: z.boolean().default(true), estimator: z.boolean().default(false), septic: z.boolean().default(false) })
-    .default({ insurance: true, estimator: false, septic: false }),
+    .object({ insurance: z.boolean().default(true), estimator: z.boolean().default(false), septic: z.boolean().default(false), crm: z.boolean().default(false) })
+    .default({ insurance: true, estimator: false, septic: false, crm: false }),
   /** Wording that differs by trade. "Client" reads oddly for a contractor, who'd say "Won". */
   labels: z
     .object({

@@ -43,6 +43,18 @@ What happens with a lead:
 - A past customer who asks for a new estimate becomes a new lead again. Their earlier job stays in the report.
 - `ownerReport.monthly: true` emails the owner last month's numbers. The same numbers are at `/agent/report`. Leads added by hand aren't credited to the online tools.
 
+## Agency CRM
+
+Turn it on with `features.crm` (see `config/clients/jp-flaherty.ts`). It adds:
+
+- **Coming up** (`/agent/coming-up`): clients to call because an annuity guarantee ends within 4 months or a term policy within a year.
+- **Partners** (`/agent/partners`): local businesses that can refer clients, with calls and visits written down and the next one scheduled.
+- **Follow-ups**: anything promised for a day shows on the leads page that day.
+- **Client list import** (`/agent/import`): a CSV or pasted spreadsheet. Only recognised columns leave the browser. Rows with a Social Security or card number in a saved field are refused.
+- **Do not call**: hides every call button for that person or business.
+
+Don't commit real client or partner lists. Before going live, replace the values marked "to confirm" in the config.
+
 ## Septic setup
 
 - Homeowners sign up at `/septic`. The next due date is the last service date plus `septic.intervalMonths` for their system type. If they don't know the date, the system shows "No date" on the board and no reminder goes out until you set one.

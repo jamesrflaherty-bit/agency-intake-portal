@@ -4,6 +4,7 @@ import demoConcrete from "./clients/demo-concrete";
 import demoFence from "./clients/demo-fence";
 import demoRoof from "./clients/demo-roof";
 import demoSeptic from "./clients/demo-septic";
+import jpFlaherty from "./clients/jp-flaherty";
 
 /**
  * Register each client's config here. One deployment serves one agency;
@@ -15,6 +16,7 @@ const registry: Record<string, ClientConfigInput> = {
   [demoFence.slug]: demoFence,
   [demoRoof.slug]: demoRoof,
   [demoSeptic.slug]: demoSeptic,
+  [jpFlaherty.slug]: jpFlaherty,
 };
 
 let cached: ClientConfig | null = null;

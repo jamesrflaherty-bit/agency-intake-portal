@@ -20,6 +20,7 @@ export default async function AgentLayout({ children }: { children: React.ReactN
   const cfg = getConfig();
   const links = [
     { href: "/agent", label: "Leads" },
+    ...(cfg.features.crm ? [{ href: "/agent/coming-up", label: "Coming up" }, { href: "/agent/partners", label: "Partners" }] : []),
     ...(cfg.features.septic ? [{ href: "/agent/systems", label: "Systems" }] : []),
     { href: "/agent/report", label: "Report" },
   ];
@@ -36,7 +37,9 @@ export default async function AgentLayout({ children }: { children: React.ReactN
           </div>
           <nav aria-label="Dashboard" className="order-3 flex w-full items-center gap-2.5 min-[360px]:gap-4 sm:gap-6 md:order-2 md:w-auto md:grow">
             <NavLinks links={links} />
-            <a href="/agent/export" className="ml-auto flex min-h-14 whitespace-nowrap items-center border-b-2 border-transparent pt-0.5 text-base text-soft underline-offset-4 hover:underline md:ml-0">Export CSV</a>
+            {!cfg.features.crm && (
+              <a href="/agent/export" className="ml-auto flex min-h-14 whitespace-nowrap items-center border-b-2 border-transparent pt-0.5 text-base text-soft underline-offset-4 hover:underline md:ml-0">Export CSV</a>
+            )}
           </nav>
         </div>
       </header>

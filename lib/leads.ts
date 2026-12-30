@@ -13,7 +13,7 @@ export const STATUS_LABELS: Record<LeadStatus, string> = {
   client: "Client",
   closed_lost: "Closed / lost",
 };
-export type LeadSource = "life_calculator" | "retirement_calculator" | "intake" | "manual" | "estimator" | "septic_signup" | "septic_office";
+export type LeadSource = "life_calculator" | "retirement_calculator" | "intake" | "manual" | "estimator" | "septic_signup" | "septic_office" | "referral" | "import";
 export const SOURCE_LABELS: Record<LeadSource, string> = {
   life_calculator: "Life calculator",
   retirement_calculator: "Retirement calculator",
@@ -22,6 +22,8 @@ export const SOURCE_LABELS: Record<LeadSource, string> = {
   estimator: "Cost estimator",
   septic_signup: "Reminder sign-up",
   septic_office: "Added by office",
+  referral: "Referral",
+  import: "Client list",
 };
 
 /** Status names with the trade's own wording from config.labels ("Won" instead of "Client"). */
@@ -33,7 +35,7 @@ export function statusLabel(s: LeadStatus, cfg: ClientConfig = getConfig()): str
 }
 
 /** Sources typed in by staff, not brought in by the online tools. */
-export const OFFICE_SOURCES: LeadSource[] = ["manual", "septic_office"];
+export const OFFICE_SOURCES: LeadSource[] = ["manual", "septic_office", "import"];
 
 /** What a homeowner saw in the cost estimator. */
 export type EstimateSnapshot = {
@@ -77,6 +79,8 @@ type LeadRow = {
   won_at: Date | null;
   job_value_cents: number | string | null;
   address_enc: string | null;
+  do_not_call: boolean;
+  partner_id: string | null;
 };
 
 export type CalcSnapshot = {
@@ -114,6 +118,10 @@ export type Lead = {
   /** What the job sold for, dollars (entered by the owner). */
   jobValue: number | null;
   address: string;
+  /** They asked not to be called, so no page offers to call them. */
+  doNotCall: boolean;
+  /** The referral partner who sent them. */
+  partnerId: string | null;
 };
 
 /** Postgres `date` comes back as a Date (postgres.js) or a string; normalise to YYYY-MM-DD. */
@@ -150,6 +158,8 @@ function hydrate(r: LeadRow): Lead {
     wonAt: r.won_at ? new Date(r.won_at) : null,
     jobValue: r.job_value_cents == null ? null : Number(r.job_value_cents) / 100,
     address: decOrNull(r.address_enc) ?? "",
+    doNotCall: !!r.do_not_call,
+    partnerId: r.partner_id ?? null,
   };
 }
 
@@ -361,8 +371,8 @@ export async function getLeadByUnsubscribeToken(token: string): Promise<Lead | n
 
 export async function listLeads(opts: { status?: LeadStatus; search?: string } = {}): Promise<Lead[]> {
   const rows = opts.status
-    ? await query<LeadRow>("select * from leads where status = $1 order by created_at desc limit 2000", [opts.status])
-    : await query<LeadRow>("select * from leads order by created_at desc limit 2000");
+    ? await query<LeadRow>("select * from leads where status = $1 order by created_at desc limit 20000", [opts.status])
+    : await query<LeadRow>("select * from leads order by created_at desc limit 20000");
   let leads = rows.map(hydrate);
   // Names are encrypted, so search happens after decryption. Fine for a small agency's volume.
   const s = opts.search?.trim().toLowerCase();

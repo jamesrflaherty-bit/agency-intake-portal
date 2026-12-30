@@ -224,8 +224,8 @@ export async function dispatchDue(now = new Date(), cfg = getConfig()) {
     const unsub = unsubscribeLinks(lead.unsubscribeToken);
     let result: SendResult;
     if (m.channel === "email") {
-      if (lead.emailOptOut) {
-        await skip("email opt-out");
+      if (lead.emailOptOut || !lead.email) {
+        await skip(lead.email ? "email opt-out" : "no email address");
         continue;
       }
       const text = `${render(t.email, vars)}\n\n---\n${cfg.agency.name} · ${cfg.agency.address ?? ""}\nUnsubscribe: ${unsub.page}`;

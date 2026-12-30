@@ -53,7 +53,7 @@ function Row({ l, first, now, products }: { l: Lead; first: boolean; now: Date; 
     <li className="grid grid-cols-[5.5rem_1fr] md:grid-cols-[8rem_1fr_auto]">
       <p className={`flex items-baseline gap-1.5 pt-5 leading-none ${LEVEL[w.level]}`}>
         <span className="sr-only">Waiting </span>
-        <span className={`font-[480] tracking-[-0.045em] ${first ? "text-5xl" : "text-3xl"}`}>{w.amount}</span>
+        <span className={`font-[480] tracking-[-0.045em] ${!first ? "text-3xl" : w.amount.length > 2 ? "text-4xl md:text-5xl" : "text-5xl"}`}>{w.amount}</span>
         {w.unit && <span className="text-base">{w.unit}</span>}
       </p>
       <div className="min-w-0 py-5">
@@ -67,7 +67,7 @@ function Row({ l, first, now, products }: { l: Lead; first: boolean; now: Date; 
         {ask.visit && <p className="mt-0.5 text-base font-strong text-late">Asked for a visit</p>}
       </div>
       <div className="col-span-2 flex items-center gap-2 pb-5 md:col-span-1 md:py-5">
-        {l.phone ? (
+        {l.doNotCall ? <span className="grow text-base font-strong text-late md:grow-0">Do not call</span> : l.phone ? (
           <a href={`tel:+1${l.phone}`} className={`${first ? "btn-primary" : "btn-secondary"} grow whitespace-nowrap md:grow-0`} aria-label={`Call ${l.firstName} at ${formatPhone(l.phone)}`}>
             <PhoneIcon /> Call <span className="hidden md:inline">{formatPhone(l.phone)}</span>
           </a>

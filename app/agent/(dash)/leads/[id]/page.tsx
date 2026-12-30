@@ -11,7 +11,9 @@ import type { LifeResult } from "@/lib/calc/life";
 import { PhoneIcon } from "@/components/SiteChrome";
 import { callQueue, leadAsk, waitingSince, waitTime } from "@/lib/call-queue";
 import { addNoteAction, stopMessagesAction, updateContactAction, updateDatesAction, updateStatusAction } from "../../actions";
-import { needsCall, systemsForLead, SYSTEM_LABELS, prettyDate } from "@/lib/septic";
+import { CallsAndReferral, LeadFollowUps, Policies } from "../../_parts/CrmLead";
+import { listPartners, openFollowUps, policiesFor } from "@/lib/crm";
+import { needsCall, today, systemsForLead, SYSTEM_LABELS, prettyDate } from "@/lib/septic";
 
 type Intake = {
   contact?: { dateOfBirth?: string; state?: string; zip?: string; contactPreference?: string };
@@ -35,10 +37,10 @@ function age(dob?: string) {
   return ` (age ${a})`;
 }
 
-export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
+export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; policyError?: string; followError?: string }> }) {
   const agent = await requireAgent();
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, policyError, followError } = await searchParams;
   const lead = await getLead(id);
   if (!lead) notFound();
   await audit(agent.id, "viewed_lead", lead.id);
@@ -50,6 +52,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     cfg.features.septic ? systemsForLead(lead.id) : Promise.resolve([]),
   ]);
   const tz = cfg.agency.timezone;
+  const todayIso = today(new Date(), tz);
+  const crm = cfg.features.crm ? await Promise.all([policiesFor(lead.id), openFollowUps({ leadId: lead.id }), listPartners()]) : null;
   const intake = (lead.intake ?? {}) as Intake;
   const productLabel = Object.fromEntries(cfg.products.map((p) => [p.id, p.label]));
   const questionLabel = Object.fromEntries(cfg.intake.healthQuestions.map((q) => [q.id, q.label]));
@@ -82,17 +86,20 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               </p>
             )}
             <div className="mt-7 flex flex-wrap gap-2">
-              {lead.phone && (
+              {lead.doNotCall && <p className="flex min-h-12 items-center pr-3 text-lg font-strong text-late">Do not call</p>}
+              {lead.phone && !lead.doNotCall && (
                 <a className="btn-primary" href={`tel:+1${lead.phone}`}>
                   <PhoneIcon /> Call <span>{formatPhone(lead.phone)}</span>
                 </a>
               )}
               {lead.phone && lead.smsConsent && !lead.smsOptOut && <a className="btn-secondary" href={`sms:+1${lead.phone}`}>Text</a>}
-              <a className={`${lead.phone ? "btn-secondary" : "btn-primary"} min-w-0`} href={`mailto:${lead.email}`}>Email <span className="truncate font-medium">{lead.email}</span></a>
+              {lead.email && (
+                <a className={`${lead.phone ? "btn-secondary" : "btn-primary"} min-w-0`} href={`mailto:${lead.email}`}>Email <span className="truncate font-medium">{lead.email}</span></a>
+              )}
             </div>
             <p className="mt-4 text-base text-soft">
               {lead.address && <span className="block text-ink">{lead.address}</span>}
-              Came in {formatDateTime(lead.createdAt, tz)} from the {SOURCE_LABELS[lead.source].toLowerCase()}
+              {["manual", "import"].includes(lead.source) ? "Added" : "Came in"} {formatDateTime(lead.createdAt, tz)} from {lead.source === "manual" ? "the office" : lead.source === "referral" ? "a referral" : lead.source === "import" ? "your client list" : `the ${SOURCE_LABELS[lead.source].toLowerCase()}`}
               {last?.timeline ? `. Timeline: ${last.timeline}` : ""}
             </p>
           </div>
@@ -110,6 +117,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
       <div className="grid lg:grid-cols-[1fr_22rem] lg:gap-20">
         <div>
+          {crm && <Policies lead={lead} policies={crm[0]} todayIso={todayIso} error={policyError} />}
           {shown.length > 0 && (
             <Section title={shown.length > 1 ? "Estimates they sent" : "Estimate they sent"}>
               {shown.map((e, i) => (
@@ -235,6 +243,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
         </div>
 
         <aside>
+          {crm && <LeadFollowUps lead={lead} items={crm[1]} todayIso={todayIso} error={followError} />}
           <Section title="Notes">
             <form action={addNoteAction} className="space-y-2">
               <input type="hidden" name="leadId" value={lead.id} />
@@ -252,6 +261,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             </ul>
           </Section>
 
+          {crm && <CallsAndReferral lead={lead} partners={crm[2]} />}
           <Section title="Contact details">
             <details>
               <summary className="cursor-pointer text-base font-medium text-link">Edit name, phone or address</summary>
