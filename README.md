@@ -7,8 +7,8 @@ It comes in three setups, chosen by `features` in the config:
 | Setup | Demo config | What it does |
 | --- | --- | --- |
 | Insurance | `demo-agency` | Calculators, secure intake form, booking, client reminders (described first below) |
-| Contractor | `demo-concrete` | Receives leads from the cost estimator widget, replies instantly, tracks won jobs |
-| Septic | `demo-septic` | Service reminder sign-up, due-date board, health department report deadlines |
+| Contractor | `demo-concrete`, `demo-fence`, `demo-roof` | Receives leads from the cost estimator widget, replies instantly, tracks won jobs |
+| Septic | `demo-septic` | Service reminder sign-up, due-date board, health department report deadlines. The demo also has the cost estimator turned on, to show both working together |
 
 ## Insurance setup
 
@@ -18,7 +18,8 @@ It comes in three setups, chosen by `features` in the config:
 - **Book a call**: the agency's Calendly or Cal.com page, either embedded or as a link.
 
 **What the agent sees** (`/agent`)
-- A lead list with status tabs and search, and a lead page with every intake answer, calculator results, notes, the consent record and message history.
+- **Who to call first**: new leads with how long each has waited and a call button, then a pipeline bar that filters the full list, and search.
+- A lead page with every intake answer, calculator results, notes, the consent record and message history.
 - **Automated follow-up**: a 3-touch email/SMS sequence that stops once a lead books or opts out, plus annual review and policy anniversary reminders for clients. SMS is only sent with recorded consent and inside quiet hours, and every email has an unsubscribe link (including one-click).
 - **CSV export**, with protection against spreadsheet formula injection.
 
@@ -68,7 +69,7 @@ npm run seed                      # optional: 3 fictional demo leads
 npm run dev                       # http://localhost:3000  (agent: /agent)
 ```
 
-For the other setups, set `CLIENT_SLUG=demo-concrete` or `demo-septic` in `.env.local`. `CLIENT_SLUG` is read at build time too, so rebuild after changing it.
+For the other setups, set `CLIENT_SLUG` to `demo-concrete`, `demo-fence`, `demo-roof` or `demo-septic` in `.env.local`. `CLIENT_SLUG` is read at build time too, so rebuild after changing it.
 
 No database or API keys are needed locally. The app uses PGlite, an embedded Postgres stored in `./.data`. Emails and texts are printed to the console instead of being sent.
 
@@ -80,7 +81,7 @@ npm run lint      # type-check
 ## Onboard a new business
 
 1. Copy the closest demo config in `config/clients/` to `config/clients/<their-slug>.ts` and register it in `config/index.ts`.
-2. Fill in their name, phone, license line, brand colors, booking URL, products, health questions, consents and message templates. **The agency approves every piece of customer-facing copy**, especially the disclaimers and the SMS consent text.
+2. Fill in their name, phone, license line, brand colors, booking URL, products, health questions, consents and message templates. Contractors can start from the shared messages in `config/shared/contractor-messages.ts`. Text on brand colors is checked for contrast and adjusted automatically. `branding.font` picks the typeface (`overpass` or `atkinson`). **The agency approves every piece of customer-facing copy**, especially the disclaimers and the SMS consent text.
 3. Run `npm test`. The config is validated at startup, so a typo, such as a template referenced but not defined, fails loudly.
 4. Deploy (below) with `CLIENT_SLUG=<their-slug>`.
 

@@ -3,29 +3,86 @@
 @theme inline {
   --color-brand: var(--brand);
   --color-brand-dark: var(--brand-dark);
+  --color-on-brand: var(--on-brand);
+  --color-on-brand-dark: var(--on-brand-dark);
   --color-accent: var(--accent);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-on-accent: var(--on-accent);
+  --color-link: var(--link);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-page: var(--page);
+  --color-tint: var(--tint);
+  --font-sans: var(--font-body);
+  --radius-box: var(--box);
 }
 
+/* Neutrals. Brand colours and the typeface are set per client in app/layout.tsx. */
 :root {
-  --brand: #1f4e79;
-  --brand-dark: #163a5a;
-  --accent: #e8a33d;
+  --ink: #1b2126;
+  --soft: #535b62;
+  --line: #d5d9d8;
+  --field: #858d92;
+  --page: #f1f3f2;
+  --tint: #e9ecea;
+  --box: 4px;
 }
+
+/* Insurance pages: whiter paper, softer corners. */
+.theme-insurance {
+  --page: #f7f9fa;
+  --tint: #eaf0f3;
+  --line: #d3dce1;
+  --box: 10px;
+}
+
+html { scroll-behavior: smooth; }
 
 body {
-  background: #f7f8fa;
-  color: #1c2430;
+  background: var(--page);
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Shared form styles so every vertical template looks consistent. */
-@utility field-label { @apply mb-1 block text-sm font-medium text-slate-700; }
-@utility field-input {
-  @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20;
+h1, h2, h3 { text-wrap: balance; }
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
 }
-@utility field-error { @apply mt-1 text-sm text-red-700; }
-@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-base font-semibold transition disabled:cursor-not-allowed disabled:opacity-60; }
-@utility btn-primary { @apply btn bg-brand text-white hover:bg-brand-dark; }
-@utility btn-secondary { @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50; }
-@utility card { @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7; }
+/* On brand-coloured areas the outline follows the text colour, so it always shows. */
+.on-dark :where(a, button, input, select, textarea, summary):focus-visible { outline-color: currentColor; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
+
+/* Shared form styles so every vertical template looks consistent. */
+@utility field-label {
+  @apply block text-base font-semibold text-ink;
+  /* A label sitting above its field needs a gap; one wrapped around its field already has it. */
+  &:not(:has(input, select, textarea)) { margin-bottom: 0.25rem; }
+}
+@utility field-input {
+  @apply block min-h-12 w-full rounded-box border border-field bg-white px-3 py-2.5 text-base text-ink;
+  &::placeholder { color: var(--soft); }
+  &[aria-invalid="true"] { border-color: #b42318; box-shadow: 0 0 0 1px #b42318; }
+  &:disabled { background: var(--tint); color: var(--soft); }
+}
+@utility field-error { @apply mt-1 text-base font-medium text-red-800; }
+@utility btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-box px-5 py-2.5 text-center text-base font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
+@utility btn-primary { @apply btn bg-brand text-on-brand hover:bg-brand-dark hover:text-on-brand-dark; }
+@utility btn-accent { @apply btn bg-accent text-on-accent hover:brightness-95; }
+@utility btn-secondary { @apply btn border border-field bg-white text-ink hover:bg-tint; }
+@utility btn-sm { @apply min-h-10 px-3.5 py-1.5; }
+@utility card { @apply rounded-box border border-line bg-white p-5 sm:p-7; }
+@utility wrap { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+@utility link { @apply font-semibold text-link underline decoration-1 underline-offset-4 hover:decoration-2; }
+
+/* Still to cover: hatched so it reads as "missing", not as another colour. */
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, transparent 0 7px, var(--ink) 7px 8.5px);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}

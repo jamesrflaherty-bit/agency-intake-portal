@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { getConfig } from "@/config";
 import { requireAgent } from "@/lib/auth";
 import { usd } from "@/lib/format";
-import { SOURCE_LABELS, type LeadSource } from "@/lib/leads";
+import { SOURCE_LABELS, stageTotals, type LeadSource } from "@/lib/leads";
 import { monthlyNumbers, ownerEmail } from "@/lib/notify/owner";
+import { Pipeline } from "@/components/Pipeline";
 
 export const metadata = { title: "Report" };
 
@@ -10,71 +12,102 @@ function monthKey(d: Date, timeZone: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
 }
 
+function monthLabel(key: string) {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 export default async function ReportPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   await requireAgent();
   const cfg = getConfig();
   const sp = await searchParams;
   const current = monthKey(new Date(), cfg.agency.timezone);
-  const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month! : current;
-  const n = await monthlyNumbers(month, cfg);
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? "") ? sp.month! : current;
+  const [n, totals] = await Promise.all([monthlyNumbers(month, cfg), stageTotals()]);
   const [y, m] = month.split("-").map(Number);
-  const label = new Date(Date.UTC(y, m - 1, 15)).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  const most = Math.max(1, ...n.bySource.map((s) => s.n));
+  const value = cfg.features.estimator && n.estimatedPipeline > 0;
 
-  const tiles: { k: string; v: string; note?: string }[] = [
-    { k: "New leads", v: String(n.newLeads) },
-    ...(cfg.features.estimator ? [{ k: "Estimated value", v: usd(n.estimatedPipeline), note: "Midpoint of the ranges homeowners saw" }] : []),
-    { k: `Marked "${cfg.labels.won}"`, v: String(n.won), note: n.wonValue ? usd(n.wonValue) : undefined },
-    { k: "Follow-ups sent", v: String(n.messagesSent), note: "Emails and texts sent automatically" },
+  const facts: { k: string; v: string; note?: string }[] = [
+    { k: `Marked "${cfg.labels.won}"`, v: String(n.won), note: n.wonValue ? `Worth ${usd(n.wonValue)}` : undefined },
+    { k: "Follow-ups sent", v: String(n.messagesSent), note: "Emails and texts you didn't have to write" },
     ...(cfg.features.septic
       ? [
-          { k: "Due in 60 days", v: String(n.septicDueNext60), note: "Septic systems (as of today)" },
-          { k: "Reports late", v: String(n.reportsOverdue), note: "Past the health-department deadline" },
+          { k: "Systems due in 60 days", v: String(n.septicDueNext60), note: "As of today" },
+          { k: "Health department reports late", v: String(n.reportsOverdue), note: "As of today" },
         ]
       : []),
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{label}</h1>
-          <p className="text-sm text-slate-600">
-            {cfg.ownerReport.monthly ? `This report is emailed to ${ownerEmail(cfg)} on the 1st of each month.` : "Monthly email is off."}
-          </p>
+    <div className="space-y-12">
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xl font-bold">{monthLabel(month)}{month === current && " so far"}</p>
+          <nav aria-label="Month" className="flex flex-wrap gap-2">
+            <Link className="btn-secondary btn-sm" href={`/agent/report?month=${prev}`}>{monthLabel(prev)}</Link>
+            {month < current && <Link className="btn-secondary btn-sm" href={`/agent/report?month=${next}`}>{monthLabel(next)}</Link>}
+          </nav>
         </div>
-        <nav className="flex gap-2 text-sm">
-          <a className="btn-secondary px-3 py-1.5" href={`/agent/report?month=${prev}`}>← {prev}</a>
-          {month < current && <a className="btn-secondary px-3 py-1.5" href={`/agent/report?month=${next}`}>{next} →</a>}
-        </nav>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {tiles.map((t) => (
-          <div key={t.k} className="card">
-            <p className="text-sm text-slate-500">{t.k}</p>
-            <p className="mt-1 text-3xl font-bold tabular-nums text-slate-900">{t.v}</p>
-            {t.note && <p className="mt-1 text-xs text-slate-500">{t.note}</p>}
-          </div>
-        ))}
-      </div>
-      <section className="card">
-        <h2 className="text-lg font-bold text-slate-900">Where leads came from</h2>
-        {n.bySource.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No leads this month.</p>
-        ) : (
-          <table className="mt-3 w-full text-sm">
+        <h1 className="mt-4 max-w-4xl text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl">
+          {n.newLeads === 0
+            ? "No new leads this month"
+            : `${n.newLeads} new ${n.newLeads === 1 ? "lead" : "leads"}${value ? `, worth about ${usd(n.estimatedPipeline)}` : ""}`}
+        </h1>
+        <p className="mt-4 max-w-prose text-lg text-soft">
+          {n.newLeads === 0
+            ? "Share your link on your website, your Google listing and your invoices to bring people in."
+            : value
+              ? "Brought in by your online tools. The value is the midpoint of the price ranges homeowners saw, not booked work."
+              : "Brought in by your online tools."}
+        </p>
+      </section>
+
+      {n.bySource.length > 0 && (
+        <section>
+          <h2 className="text-2xl font-extrabold tracking-tight">Where they came from</h2>
+          <table className="mt-4 w-full max-w-3xl text-lg">
+            <thead className="sr-only"><tr><th scope="col">Source</th><th scope="col">Leads</th></tr></thead>
             <tbody>
               {n.bySource.map((s) => (
-                <tr key={s.source} className="border-b border-slate-100 last:border-0">
-                  <td className="py-2 text-slate-700">{SOURCE_LABELS[s.source as LeadSource] ?? s.source}</td>
-                  <td className="py-2 text-right font-semibold tabular-nums text-slate-900">{s.n}</td>
+                <tr key={s.source} className="max-sm:grid max-sm:py-1">
+                  <th scope="row" className="py-1.5 pr-4 text-left font-normal sm:w-56">{SOURCE_LABELS[s.source as LeadSource] ?? s.source}</th>
+                  <td className="py-1.5">
+                    <div className="flex items-center gap-3">
+                      <div aria-hidden="true" className="h-6 rounded-r-[4px] bg-[#2a516f]" style={{ width: `${(s.n / most) * 85}%` }} />
+                      <span className="font-bold tabular-nums">{s.n}</span>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        )}
+        </section>
+      )}
+
+      <section>
+        <h2 className="text-2xl font-extrabold tracking-tight">What happened next</h2>
+        <dl className="mt-4 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+          {facts.map((t) => (
+            <div key={t.k} className="border-t-4 border-brand pt-3">
+              <dt className="text-lg">{t.k}</dt>
+              <dd className="text-4xl font-extrabold tabular-nums">{t.v}</dd>
+              {t.note && <dd className="text-base text-soft">{t.note}</dd>}
+            </div>
+          ))}
+        </dl>
       </section>
+
+      <section>
+        <h2 className="text-2xl font-extrabold tracking-tight">Everyone in your pipeline today</h2>
+        <div className="mt-4"><Pipeline totals={totals} showValue={cfg.features.estimator} /></div>
+      </section>
+
+      <p className="text-base text-soft">
+        {cfg.ownerReport.monthly ? `This report is emailed to ${ownerEmail(cfg)} on the 1st of each month.` : "The monthly email is off."}
+      </p>
     </div>
   );
 }

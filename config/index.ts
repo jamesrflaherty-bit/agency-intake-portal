@@ -1,6 +1,8 @@
 import { clientConfigSchema, type ClientConfig, type ClientConfigInput } from "./schema";
 import demoAgency from "./clients/demo-agency";
 import demoConcrete from "./clients/demo-concrete";
+import demoFence from "./clients/demo-fence";
+import demoRoof from "./clients/demo-roof";
 import demoSeptic from "./clients/demo-septic";
 
 /**
@@ -10,6 +12,8 @@ import demoSeptic from "./clients/demo-septic";
 const registry: Record<string, ClientConfigInput> = {
   [demoAgency.slug]: demoAgency,
   [demoConcrete.slug]: demoConcrete,
+  [demoFence.slug]: demoFence,
+  [demoRoof.slug]: demoRoof,
   [demoSeptic.slug]: demoSeptic,
 };
 

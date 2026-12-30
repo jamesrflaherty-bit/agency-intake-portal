@@ -1,4 +1,5 @@
 import type { ClientConfigInput } from "../schema";
+import { demoEstimatorOrigins } from "../shared/contractor-messages";
 
 /**
  * Fictional septic service company. Every service interval below is a PLACEHOLDER:
@@ -6,12 +7,12 @@ import type { ClientConfigInput } from "../schema";
  */
 const demoSeptic: ClientConfigInput = {
   slug: "demo-septic",
-  features: { insurance: false, estimator: false, septic: true },
-  labels: { won: "Customer", quoted: "Quoted", booked: "Service booked", owner: "Owner" },
+  features: { insurance: false, estimator: true, septic: true },
+  labels: { won: "Customer", quoted: "Quoted", booked: "Visit requested", owner: "Owner" },
   agency: {
     name: "Medina Valley Septic (Demo)",
     tagline: "Septic pumping, inspections & operation permit service",
-    phone: "(330) 555-0163",
+    phone: "(330) 555-0124",
     email: "service@example.com",
     address: "Medina, OH",
     licenseLine: "Demo business for illustration only. Registered septic service provider.",
@@ -20,6 +21,12 @@ const demoSeptic: ClientConfigInput = {
   agent: { name: "Dana", title: "Office Manager" },
   branding: { primary: "#2f5d3a", primaryDark: "#22452a", accent: "#d99a2b" },
   booking: { url: "https://cal.com/demo", mode: "link" },
+  estimator: {
+    allowedOrigins: demoEstimatorOrigins,
+    publicUrl: "https://ohio-concrete-estimator.netlify.app/septic/",
+    autoReplyTemplate: "estimate_received",
+    projects: ["Septic tank pumping", "Pumping and inspection", "Septic inspection"],
+  },
   ownerReport: { monthly: true },
   reviews: { url: "https://example.com/leave-a-review", template: "review_request", delayHours: 48 },
   septic: {
@@ -48,6 +55,12 @@ const demoSeptic: ClientConfigInput = {
     agentAlertEmail: "office@example.com",
     agentAlertSms: "3305550163",
     templates: {
+      estimate_received: {
+        subject: "Your {{project}} estimate: {{range}}",
+        email:
+          "Hi {{firstName}},\n\nThanks for using our estimator. Here's what you saw:\n\n{{project}}: {{range}}\n\nThat's a ballpark. The exact price depends on your tank and how easy it is to reach.\n\nReply to this email or call {{phone}} to book a visit.\n\n{{agentName}}\n{{agencyName}}",
+        sms: "Hi {{firstName}}, {{agentName}} at {{agencyName}}. Got your {{project}} estimate ({{range}}). Call {{phone}} to book a visit.",
+      },
       septic_welcome: {
         subject: "You're signed up for septic reminders",
         email:

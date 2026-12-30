@@ -1,14 +1,20 @@
 import { statusLabel, type LeadStatus } from "@/lib/leads";
 
-const BADGE: Record<LeadStatus, string> = {
-  new: "bg-blue-100 text-blue-800",
-  contacted: "bg-slate-100 text-slate-800",
-  booked: "bg-amber-100 text-amber-900",
-  quoted: "bg-purple-100 text-purple-800",
-  client: "bg-green-100 text-green-800",
-  closed_lost: "bg-slate-100 text-slate-500",
+/** Open stages darken as a lead moves along. Won and lost sit outside that scale. */
+export const STAGE_COLORS: Record<LeadStatus, string> = {
+  new: "#a9c3d8",
+  contacted: "#7a9dba",
+  booked: "#4d7798",
+  quoted: "#2a516f",
+  client: "#2e7d4f",
+  closed_lost: "#b9bfc3",
 };
 
 export function StatusBadge({ status }: { status: LeadStatus }) {
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE[status]}`}>{statusLabel(status)}</span>;
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap text-base font-semibold">
+      <span aria-hidden="true" className="size-3 shrink-0 rounded-[3px]" style={{ background: STAGE_COLORS[status] }} />
+      {statusLabel(status)}
+    </span>
+  );
 }

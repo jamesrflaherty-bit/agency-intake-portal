@@ -43,14 +43,14 @@ export function ResultsLeadForm({ calculator, inputs, smsConsentText, agencyName
 
   if (state === "done") {
     return (
-      <div className="card border-green-200 bg-green-50">
-        <h3 className="text-lg font-bold text-green-900">Thanks, {firstName}! Your results are on the way.</h3>
-        <p className="mt-1 text-green-900">
+      <div className="card border-l-8 border-l-[#0f7a5f]">
+        <h3 className="text-xl font-bold text-ink">Thanks, {firstName}! Your results are on the way.</h3>
+        <p className="mt-1 text-ink">
           Want a real recommendation? Share a few more details and pick a time to talk with {agencyName}.
         </p>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-          <Link href="/intake" className="btn-primary">Continue to a quick intake</Link>
-          <Link href="/book" className="btn-secondary">Just book a call</Link>
+          <Link href="/intake" className="btn-primary">Answer a few questions</Link>
+          <Link href="/book" className="btn-secondary">Pick a time to talk</Link>
         </div>
       </div>
     );
@@ -59,8 +59,8 @@ export function ResultsLeadForm({ calculator, inputs, smsConsentText, agencyName
   return (
     <form onSubmit={submit} className="card space-y-4">
       <div>
-        <h3 className="text-lg font-bold text-slate-900">Want a copy, and a second opinion?</h3>
-        <p className="mt-1 text-sm text-slate-600">We&apos;ll email your numbers and an agent from {agencyName} can follow up. No obligation.</p>
+        <h3 className="text-xl font-bold text-ink">Want a copy, and a second opinion?</h3>
+        <p className="mt-1 text-base text-soft">We&apos;ll email your numbers and an agent from {agencyName} can follow up. No obligation.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -72,13 +72,13 @@ export function ResultsLeadForm({ calculator, inputs, smsConsentText, agencyName
           <input id="rl-email" className="field-input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div className="sm:col-span-2">
-          <label className="field-label" htmlFor="rl-phone">Mobile phone <span className="font-normal text-slate-500">(optional)</span></label>
+          <label className="field-label" htmlFor="rl-phone">Mobile phone <span className="font-normal text-soft">(optional)</span></label>
           <input id="rl-phone" className="field-input" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </div>
       </div>
       {phone && (
-        <label className="flex items-start gap-3 text-sm text-slate-700">
-          <input type="checkbox" className="mt-1 size-4" checked={smsConsent} onChange={(e) => setSmsConsent(e.target.checked)} />
+        <label className="flex items-start gap-3 text-base text-ink">
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={smsConsent} onChange={(e) => setSmsConsent(e.target.checked)} />
           <span>{smsConsentText}</span>
         </label>
       )}

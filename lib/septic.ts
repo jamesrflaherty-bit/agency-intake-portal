@@ -6,23 +6,15 @@ import { addNote, getLead, upsertLead } from "@/lib/leads";
 import { appUrl, enqueueTemplate, greetingName } from "@/lib/notify/nurture";
 import { ownerEmail } from "@/lib/notify/owner";
 import { queueOwner } from "@/lib/notify/owner-queue";
-import { formatDate } from "@/lib/format";
+import { addDays, addMonths, daysBetween, dueState, prettyDate, SYSTEM_LABELS, SYSTEM_TYPES, today, type SystemType } from "@/lib/septic-dates";
 
 /**
  * Ohio household sewage treatment systems (OAC 3701-29-19): every system has an operation
  * permit that sets a service schedule, and the service provider's inspection record must reach
  * the board of health within 60 days. This module tracks both dates per system.
  */
-export const SYSTEM_TYPES = ["tank_leach", "aerobic", "mound", "sand_filter", "other", "not_sure"] as const;
-export type SystemType = (typeof SYSTEM_TYPES)[number];
-export const SYSTEM_LABELS: Record<SystemType, string> = {
-  tank_leach: "Septic tank + leach field",
-  aerobic: "Aerobic treatment unit",
-  mound: "Mound system",
-  sand_filter: "Sand filter",
-  other: "Other",
-  not_sure: "Not sure",
-};
+export { addDays, addMonths, daysBetween, dueState, prettyDate, SYSTEM_LABELS, SYSTEM_TYPES, today };
+export type { SystemType };
 
 export type SepticSystem = {
   id: string;
@@ -45,37 +37,6 @@ export type SepticSystem = {
 export type OpenReport = { id: string; serviceDate: string; dueDate: string };
 
 const iso = (v: Date | string | null) => (!v ? null : typeof v === "string" ? v.slice(0, 10) : v.toISOString().slice(0, 10));
-
-/** Add whole months to a YYYY-MM-DD date; the 31st clamps to the month's last day. */
-export function addMonths(isoDate: string, months: number): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const total = y * 12 + (m - 1) + months;
-  const ny = Math.floor(total / 12);
-  const nm = total % 12;
-  const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(ny, nm, Math.min(d, last))).toISOString().slice(0, 10);
-}
-
-export function addDays(isoDate: string, days: number): string {
-  const t = new Date(`${isoDate}T00:00:00Z`).getTime() + days * 86400_000;
-  return new Date(t).toISOString().slice(0, 10);
-}
-
-/** Today's date (YYYY-MM-DD) in the business's timezone. */
-export function today(now: Date, timeZone: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-}
-
-export function dueState(s: Pick<SepticSystem, "nextDueDate">, todayIso: string): "overdue" | "due_soon" | "ok" | "unknown" {
-  if (!s.nextDueDate) return "unknown";
-  if (s.nextDueDate < todayIso) return "overdue";
-  if (s.nextDueDate <= addDays(todayIso, 60)) return "due_soon";
-  return "ok";
-}
-
-export function prettyDate(isoDate: string) {
-  return formatDate(`${isoDate}T12:00:00Z`, "UTC");
-}
 
 type Row = {
   id: string;
@@ -168,6 +129,11 @@ export async function createSignup(input: SignupInput, now = new Date(), cfg = g
 
 export async function listSystems(): Promise<SepticSystem[]> {
   return hydrateAll(await query<Row>("select * from septic_systems order by next_due_date nulls first, created_at limit 5000"));
+}
+
+/** Due within the reminder window, overdue, or no date: these customers were told to expect a call. */
+export function needsCall(s: Pick<SepticSystem, "nextDueDate">, now = new Date(), cfg: ClientConfig = getConfig()) {
+  return !s.nextDueDate || s.nextDueDate <= addDays(today(now, cfg.agency.timezone), cfg.septic?.reminderDaysBefore ?? 0);
 }
 
 export async function systemsForLead(leadId: string): Promise<SepticSystem[]> {

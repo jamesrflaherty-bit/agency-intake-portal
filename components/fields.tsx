@@ -21,7 +21,7 @@ export function MoneyField({
         {label}
       </label>
       <div className="relative">
-        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">$</span>
+        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-soft">$</span>
         <input
           id={id}
           inputMode="numeric"
@@ -31,7 +31,7 @@ export function MoneyField({
           onChange={(e) => onChange(Number(e.target.value.replace(/[^\d]/g, "")) || 0)}
         />
       </div>
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {hint && <p className="mt-1 text-base leading-snug text-soft">{hint}</p>}
     </div>
   );
 }
@@ -70,16 +70,16 @@ export function NumberField({
           max={max}
           onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))}
         />
-        {suffix && <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500">{suffix}</span>}
+        {suffix && <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-base text-soft">{suffix}</span>}
       </div>
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {hint && <p className="mt-1 text-base leading-snug text-soft">{hint}</p>}
     </div>
   );
 }
 
 export function ResultRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={`flex items-baseline justify-between gap-4 py-2 ${strong ? "border-t border-slate-200 pt-3 font-bold text-slate-900" : "text-slate-700"}`}>
+    <div className={`flex items-baseline justify-between gap-4 py-2 ${strong ? "border-t border-line pt-3 font-bold text-ink" : "text-ink"}`}>
       <dt>{label}</dt>
       <dd className="tabular-nums">{value}</dd>
     </div>

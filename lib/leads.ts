@@ -379,6 +379,20 @@ export async function statusCounts(): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
 }
 
+export type StageTotals = Record<LeadStatus, { n: number; value: number }>;
+
+/** Leads and dollars at each stage. Won jobs count what they sold for when that's known, otherwise the estimate. */
+export async function stageTotals(): Promise<StageTotals> {
+  const rows = await query<{ status: LeadStatus; n: number | string; v: number | string }>(
+    `select status, count(*) as n,
+       coalesce(sum(case when status = 'client' then coalesce(job_value_cents, estimate_value_cents) else estimate_value_cents end), 0) as v
+     from leads group by status`,
+  );
+  const out = Object.fromEntries(LEAD_STATUSES.map((s) => [s, { n: 0, value: 0 }])) as StageTotals;
+  for (const r of rows) out[r.status] = { n: Number(r.n), value: Number(r.v) / 100 };
+  return out;
+}
+
 export async function updateLead(
   id: string,
   patch: { status?: LeadStatus; reviewDate?: string | null; policyAnniversary?: string | null; jobValue?: number | null },

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getConfig } from "@/config";
-import { Disclaimer, PublicPage } from "@/components/SiteChrome";
+import { Disclaimer, PageTitle, PublicPage } from "@/components/SiteChrome";
 import { RetirementCalculator } from "./RetirementCalculator";
 
 export const metadata = { title: "Retirement income gap calculator" };
@@ -11,11 +11,10 @@ export default function RetirementPage() {
   if (!cfg.features.insurance || !ret.enabled) notFound();
   return (
     <PublicPage>
-      <h1 className="text-3xl font-bold text-slate-900 sm:text-4xl">Will my savings last in retirement?</h1>
-      <p className="mt-3 max-w-2xl text-slate-600">
+      <PageTitle title="Will my savings last in retirement?">
         See how the income you want compares with Social Security, any pension, and what your savings could pay each month.
-      </p>
-      <div className="my-6">
+      </PageTitle>
+      <div className="mb-8 mt-5">
         <Disclaimer text={cfg.copy.calculatorDisclaimer} />
       </div>
       <RetirementCalculator

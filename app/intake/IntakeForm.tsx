@@ -172,7 +172,7 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
         }}
         className="mt-6 space-y-5"
       >
-        <h2 className="text-2xl font-bold text-slate-900">{STEPS[step]}</h2>
+        <h2 className="text-3xl font-extrabold tracking-tight text-ink">{STEPS[step]}</h2>
 
         {step === 0 && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -192,8 +192,8 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
               options={{ phone: "Phone call", text: "Text message", email: "Email" }}
               error={err("contact.contactPreference")}
             />
-            <label className="flex items-start gap-3 text-sm text-slate-700 sm:col-span-2">
-              <input type="checkbox" className="mt-1 size-4 shrink-0" checked={f.contact.smsConsent} onChange={(e) => upd("contact", { smsConsent: e.target.checked })} />
+            <label className="flex items-start gap-3 text-base text-ink sm:col-span-2">
+              <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={f.contact.smsConsent} onChange={(e) => upd("contact", { smsConsent: e.target.checked })} />
               <span>{smsConsentText}</span>
             </label>
           </div>
@@ -240,10 +240,10 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
               <legend className="field-label">What are you interested in?</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {config.products.map((p) => (
-                  <label key={p.id} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-3 text-slate-800 has-[:checked]:border-brand has-[:checked]:bg-brand/5">
+                  <label key={p.id} className="flex items-center gap-3 rounded-box border border-line px-3 py-3 text-ink has-[:checked]:border-brand has-[:checked]:bg-tint has-[:checked]:ring-1 has-[:checked]:ring-brand has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-link">
                     <input
                       type="checkbox"
-                      className="size-4"
+                      className="size-5"
                       checked={f.goals.interests.includes(p.id)}
                       onChange={(e) =>
                         upd("goals", { interests: e.target.checked ? [...f.goals.interests, p.id] : f.goals.interests.filter((x) => x !== p.id) })
@@ -282,8 +282,8 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
                 <Select label="Type" value={p.type} onChange={(v) => set({ ...p, type: v })} options={POLICY_TYPES} error={err(`existingCoverage.policies.${i}.type`)} />
                 <Text label="Company (optional)" value={p.carrier} onChange={(v) => set({ ...p, carrier: v })} error={err(`existingCoverage.policies.${i}.carrier`)} />
                 <Money label="Coverage amount (optional)" value={p.faceAmount} onChange={(v) => set({ ...p, faceAmount: v })} error={err(`existingCoverage.policies.${i}.faceAmount`)} />
-                <label className="flex items-center gap-3 self-end pb-3 text-sm text-slate-700">
-                  <input type="checkbox" className="size-4" checked={p.throughEmployer} onChange={(e) => set({ ...p, throughEmployer: e.target.checked })} />
+                <label className="flex items-center gap-3 self-end pb-3 text-base text-ink">
+                  <input type="checkbox" className="size-5" checked={p.throughEmployer} onChange={(e) => set({ ...p, throughEmployer: e.target.checked })} />
                   Through my employer
                 </label>
               </div>
@@ -293,7 +293,7 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
 
         {step === 4 && (
           <div className="space-y-3">
-            <p className="text-sm text-slate-600">Who would you want to receive the money? You can change this later. Shares must add up to 100%.</p>
+            <p className="text-base text-soft">Who would you want to receive the money? You can change this later. Shares must add up to 100%.</p>
             <Repeater
               title=""
               addLabel="Add a beneficiary"
@@ -314,20 +314,20 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
 
         {step === 5 && (
           <div className="space-y-5">
-            <p className="text-sm text-slate-600">
+            <p className="text-base text-soft">
               These help us point you to companies likely to approve you at a fair price. Answers are encrypted and only seen by your agent.
             </p>
             {config.intake.healthQuestions.map((q) => {
               const a = f.health.answers;
               const setA = (k: string, v: string) => upd("health", { answers: { ...a, [k]: v } });
               return (
-                <div key={q.id} className="rounded-lg border border-slate-200 p-4">
+                <div key={q.id} className="rounded-box border border-line p-4">
                   {q.type === "yesno" ? (
                     <fieldset>
-                      <legend className="font-medium text-slate-800">{q.label}</legend>
+                      <legend className="font-medium text-ink">{q.label}</legend>
                       <div className="mt-3 flex gap-3">
                         {(["yes", "no"] as const).map((opt) => (
-                          <label key={opt} className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 font-medium capitalize has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white">
+                          <label key={opt} className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-box border border-field px-4 py-2.5 font-medium capitalize has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-on-brand has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-link">
                             <input type="radio" className="sr-only" name={q.id} checked={a[q.id] === opt} onChange={() => setA(q.id, opt)} aria-invalid={!!err(`health.answers.${q.id}`)} />
                             {opt}
                           </label>
@@ -366,9 +366,9 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
 
         {step === 6 && (
           <div className="space-y-5">
-            <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
+            <dl className="divide-y divide-line rounded-box border border-line text-base">
               <Summary label="Name" value={`${f.contact.firstName} ${f.contact.lastName}`} onEdit={() => setStep(0)} />
-              <Summary label="Contact" value={`${f.contact.email} · ${f.contact.phone}`} onEdit={() => setStep(0)} />
+              <Summary label="Contact" value={`${f.contact.email}, ${f.contact.phone}`} onEdit={() => setStep(0)} />
               <Summary label="Household" value={`${f.household.maritalStatus || "—"}${f.household.dependents.length ? `, ${f.household.dependents.length} dependent(s)` : ""}`} onEdit={() => setStep(1)} />
               <Summary label="Interested in" value={config.products.filter((p) => f.goals.interests.includes(p.id)).map((p) => p.label).join(", ") || "—"} onEdit={() => setStep(2)} />
               <Summary label="Current policies" value={String(f.existingCoverage.policies.length)} onEdit={() => setStep(3)} />
@@ -376,10 +376,10 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
             </dl>
             <div className="space-y-3">
               {config.intake.consents.map((c) => (
-                <label key={c.id} className="flex items-start gap-3 text-sm text-slate-700">
+                <label key={c.id} className="flex items-start gap-3 text-base text-ink">
                   <input
                     type="checkbox"
-                    className="mt-1 size-4 shrink-0"
+                    className="mt-0.5 size-5 shrink-0"
                     checked={!!f.consents[c.id]}
                     aria-invalid={!!err(`consents.${c.id}`)}
                     onChange={(e) => setF((s) => ({ ...s, consents: { ...s.consents, [c.id]: e.target.checked } }))}
@@ -395,7 +395,7 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
           </div>
         )}
 
-        <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-between">
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-between">
           {step > 0 ? (
             <button type="button" className="btn-secondary" onClick={back}>
               Back
@@ -415,13 +415,13 @@ export function IntakeForm({ config, smsConsentText, defaultState }: Props) {
 function Progress({ step }: { step: number }) {
   return (
     <div>
-      <div className="flex justify-between text-xs font-medium text-slate-500">
+      <div className="flex justify-between text-base font-medium text-soft">
         <span>
           Step {step + 1} of {STEPS.length}
         </span>
         <span>{STEPS[step]}</span>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-tint" role="progressbar" aria-label="Steps completed" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
         <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
       </div>
     </div>
@@ -508,12 +508,12 @@ function Repeater<T>({
 }) {
   return (
     <div className="space-y-3">
-      {title && <p className="font-medium text-slate-800">{title}</p>}
+      {title && <p className="font-medium text-ink">{title}</p>}
       {items.map((item, i) => (
-        <div key={i} className="relative rounded-lg border border-slate-200 bg-slate-50 p-4 pt-8">
+        <div key={i} className="relative rounded-box border border-line bg-tint p-4 pt-8">
           <button
             type="button"
-            className="absolute right-3 top-2 text-sm font-medium text-slate-500 hover:text-red-700"
+            className="absolute right-3 top-2 text-base font-medium text-soft hover:text-red-700"
             onClick={() => onChange(items.filter((_, j) => j !== i))}
           >
             Remove
@@ -532,10 +532,10 @@ function Summary({ label, value, onEdit }: { label: string; value: string; onEdi
   return (
     <div className="flex items-start justify-between gap-4 px-4 py-3">
       <div>
-        <dt className="text-slate-500">{label}</dt>
-        <dd className="font-medium text-slate-900">{value}</dd>
+        <dt className="text-soft">{label}</dt>
+        <dd className="font-medium text-ink">{value}</dd>
       </div>
-      <button type="button" onClick={onEdit} className="text-sm font-semibold text-brand hover:underline">
+      <button type="button" onClick={onEdit} className="text-base font-semibold text-link hover:underline">
         Edit
       </button>
     </div>
