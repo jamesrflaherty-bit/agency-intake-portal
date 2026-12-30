@@ -81,6 +81,7 @@ type LeadRow = {
   address_enc: string | null;
   do_not_call: boolean;
   partner_id: string | null;
+  rating: Lead["rating"];
 };
 
 export type CalcSnapshot = {
@@ -122,6 +123,8 @@ export type Lead = {
   doNotCall: boolean;
   /** The referral partner who sent them. */
   partnerId: string | null;
+  /** The agent's own rating. Null means it's worked out from what's on file. */
+  rating: "exceptional" | "great" | "good" | "normal" | null;
 };
 
 /** Postgres `date` comes back as a Date (postgres.js) or a string; normalise to YYYY-MM-DD. */
@@ -160,6 +163,7 @@ function hydrate(r: LeadRow): Lead {
     address: decOrNull(r.address_enc) ?? "",
     doNotCall: !!r.do_not_call,
     partnerId: r.partner_id ?? null,
+    rating: r.rating ?? null,
   };
 }
 

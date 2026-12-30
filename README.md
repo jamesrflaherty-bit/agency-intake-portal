@@ -48,6 +48,8 @@ What happens with a lead:
 Turn it on with `features.crm` (see `config/clients/jp-flaherty.ts`). It adds:
 
 - **Coming up** (`/agent/coming-up`): clients to call because an annuity guarantee ends within 4 months or a term policy within a year.
+- **Scores** (`lib/lead-score.ts`): everyone gets 0 to 100 points and a level (Exceptional, Great, Good, Normal), with the reasons shown. The agent's own rating wins. It never uses age, health, income or location.
+- **Call log**: one tap records how a call went and sets the next one. Six tries, then a letter. The report compares calls, meetings and new clients with 10-3-1.
 - **Partners** (`/agent/partners`): local businesses that can refer clients, with calls and visits written down and the next one scheduled.
 - **Follow-ups**: anything promised for a day shows on the leads page that day.
 - **Client list import** (`/agent/import`): a CSV or pasted spreadsheet. Only recognised columns leave the browser. Rows with a Social Security or card number in a saved field are refused.

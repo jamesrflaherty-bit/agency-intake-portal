@@ -1,7 +1,9 @@
 import { query, transaction } from "@/lib/db";
 import { blindIndex, decOrNull, encOrNull, encrypt, randomToken } from "@/lib/crypto";
-import { listLeads, updateLead, upsertLead, type Lead, type LeadSource, type LeadStatus } from "@/lib/leads";
-import { ASKED_DAYS, clientGap, GAPS, POLICY_LABELS, worthACall, type Gap, type ImportRow, type PartnerRow, type PartnerStage, type PolicyKind, type Touch } from "@/lib/crm-rules";
+import { getLead, listLeads, updateLead, upsertLead, type Lead, type LeadSource, type LeadStatus } from "@/lib/leads";
+import { MAX_TRIES, nextStep, scoreLead, type Rating, type Result, type Score, type ScorePolicy } from "@/lib/lead-score";
+import { addDays } from "@/lib/septic-dates";
+import { ASKED_DAYS, clientGap, GAPS, openDay, POLICY_LABELS, worthACall, type Gap, type ImportRow, type PartnerRow, type PartnerStage, type PolicyKind, type Touch } from "@/lib/crm-rules";
 
 const iso = (v: Date | string | null) => (!v ? null : typeof v === "string" ? v.slice(0, 10) : v.toISOString().slice(0, 10));
 const digits = (p: string) => p.replace(/\D/g, "").slice(-10);
@@ -86,13 +88,18 @@ export async function addPolicy(leadId: string, p: { kind: PolicyKind; carrier: 
 export async function policiesFor(leadId: string) {
   return (await query<PolicyRow>("select * from policies where lead_id = $1 order by key_date nulls last, created_at", [leadId])).map(toPolicy);
 }
-/** What each person already has, in a few words: "Fixed annuity, Term life". */
-export async function heldProducts(): Promise<Map<string, string>> {
-  const out = new Map<string, Set<string>>();
-  for (const r of await query<{ lead_id: string; kind: PolicyKind }>("select lead_id, kind from policies order by created_at"))
-    out.set(r.lead_id, (out.get(r.lead_id) ?? new Set()).add(POLICY_LABELS[r.kind]));
-  return new Map([...out].map(([id, s]) => [id, [...s].join(", ")]));
+/** Everyone's policies in one read, for ratings and the "what they have" column. Company names stay encrypted. */
+export async function policyFacts(): Promise<Map<string, ScorePolicy[]>> {
+  const out = new Map<string, ScorePolicy[]>();
+  type R = { lead_id: string; kind: PolicyKind; amount_cents: number | string | null; key_date: Date | string | null; done: boolean };
+  for (const r of await query<R>("select lead_id, kind, amount_cents, key_date, handled_at is not null as done from policies order by created_at")) {
+    const p = { kind: r.kind, amount: r.amount_cents == null ? null : Number(r.amount_cents) / 100, keyDate: iso(r.key_date), handled: r.done };
+    out.set(r.lead_id, [...(out.get(r.lead_id) ?? []), p]);
+  }
+  return out;
 }
+/** What someone already has, in a few words: "Fixed annuity, Term life". */
+export const heldProducts = (p: ScorePolicy[] = []) => [...new Set(p.map((x) => POLICY_LABELS[x.kind]))].join(", ");
 export async function setPolicyHandled(id: string, on: boolean) {
   const r = await query<{ lead_id: string }>("update policies set handled_at = case when $2::boolean then now() else null end where id = $1 returning lead_id", [id, on]);
   return r[0]?.lead_id ?? null;
@@ -103,12 +110,69 @@ export async function deletePolicy(id: string) {
 
 export type Opportunity = { policy: Policy & { keyDate: string }; lead: Lead };
 /** Clients to call because a guarantee or a term is ending, soonest first; and what comes after that. */
-export async function comingUp(todayIso: string): Promise<{ now: Opportunity[]; later: Opportunity[] }> {
+export async function comingUp(todayIso: string, known?: Lead[]): Promise<{ now: Opportunity[]; later: Opportunity[] }> {
   const rows = (await query<PolicyRow>("select * from policies where key_date is not null and handled_at is null order by key_date")).map(toPolicy);
   if (!rows.length) return { now: [], later: [] };
-  const people = new Map((await listLeads()).map((l) => [l.id, l]));
+  const people = new Map((known ?? (await listLeads())).map((l) => [l.id, l]));
   const all = rows.flatMap((p) => { const lead = people.get(p.leadId); return lead && lead.status !== "closed_lost" ? [{ policy: p as Opportunity["policy"], lead }] : []; });
   return { now: all.filter((o) => worthACall(o.policy, todayIso)), later: all.filter((o) => !worthACall(o.policy, todayIso)) };
+}
+
+// ---------- ratings and calls ----------
+
+/** Calls in a row that nobody answered, for everyone who has any. */
+export async function openTries(leadId?: string): Promise<Map<string, number>> {
+  const rows = await query<{ lead_id: string; n: number | string }>(
+    `select t.lead_id, count(*) as n from lead_touches t
+     where t.result in ('no_answer', 'message') and ($1::uuid is null or t.lead_id = $1::uuid)
+       and not exists (select 1 from lead_touches r where r.lead_id = t.lead_id and r.at > t.at and r.result not in ('no_answer', 'message'))
+     group by t.lead_id`,
+    [leadId ?? null],
+  );
+  return new Map(rows.map((r) => [r.lead_id, Number(r.n)]));
+}
+
+/** Everyone's score. `leads` is already loaded by the page. */
+export function scoreAll(leads: Lead[], policies: Map<string, ScorePolicy[]>, tries: Map<string, number>, now: Date, todayIso: string): Map<string, Score | null> {
+  return new Map(leads.map((l) => [l.id, scoreLead(l, policies.get(l.id) ?? [], tries.get(l.id) ?? 0, now, todayIso)]));
+}
+
+export async function setRating(leadId: string, rating: Rating | null) {
+  await query("update leads set rating = $2, updated_at = now() where id = $1", [leadId, rating]);
+}
+
+export type LeadTouch = { id: string; at: Date; result: Result; body: string };
+export async function touchesFor(leadId: string): Promise<LeadTouch[]> {
+  const rows = await query<{ id: string; at: Date; result: Result; body_enc: string | null }>("select id, at, result, body_enc from lead_touches where lead_id = $1 order by at desc limit 200", [leadId]);
+  return rows.map((r) => ({ id: r.id, at: new Date(r.at), result: r.result, body: decOrNull(r.body_enc) ?? "" }));
+}
+
+/**
+ * Write down a call, move the person along, and set the next step, all or nothing.
+ * `on` is a date the agent picked; without one the app picks an open day.
+ */
+export async function logCall(leadId: string, agentId: string, c: { result: Result; body: string; on: string }, now: Date, todayIso: string, openDays: number[]): Promise<void> {
+  const lead = await getLead(leadId);
+  if (!lead) return;
+  const [before, policies] = await Promise.all([openTries(leadId), policiesFor(leadId)]);
+  const tries = c.result === "no_answer" || c.result === "message" ? (before.get(leadId) ?? 0) + 1 : 0;
+  const client = lead.status === "client", meeting = c.result === "meeting";
+  const status: LeadStatus =
+    c.result === "not_interested" ? (client ? "client" : "closed_lost")
+    : meeting && !client && lead.status !== "quoted" ? "booked"
+    : lead.status === "new" || (c.result === "talked" && lead.status === "closed_lost") ? "contacted" : lead.status;
+  const rating = scoreLead({ ...lead, status }, policies, tries, now, todayIso)?.rating ?? "normal";
+  const step = c.result === "meeting" ? null : nextStep(c.result, tries, rating, client);
+  const next = meeting ? { due: c.on, title: "Meeting" }
+    : c.on ? { due: c.on, title: step && tries >= MAX_TRIES ? step.title : "Call back" }
+    : step && { due: openDay(addDays(todayIso, step.days), openDays), title: step.title };
+  await transaction(async (tx) => {
+    await tx.query("insert into lead_touches (lead_id, agent_id, result, body_enc) values ($1,$2,$3,$4)", [leadId, agentId, c.result, encOrNull(c.body)]);
+    // Reminders that asked for this call have done their job. A meeting, or one set by hand for later, stays.
+    await tx.query("update follow_ups set done_at = now() where lead_id = $1 and done_at is null and (auto or due_date <= $2)", [leadId, todayIso]);
+    if (next) await tx.query("insert into follow_ups (lead_id, due_date, title_enc, auto) values ($1,$2,$3,$4)", [leadId, next.due, encrypt(next.title), !meeting]);
+  });
+  if (status !== lead.status) await updateLead(leadId, { status });
 }
 
 // ---------- follow-ups ----------
@@ -197,15 +261,18 @@ export async function clientGaps(): Promise<Record<Gap, Lead[]>> {
 
 // ---------- the month ----------
 
-export type CrmMonth = { added: number; referred: number; calls: number; visits: number; written: number; won: number };
+export type CrmMonth = { added: number; referred: number; calls: number; visits: number; written: number; won: number; called: number; talked: number; meetings: number };
 /** What got done in one month. A client list brought in all at once doesn't count as new people. */
 export async function crmMonth(month: string, tz: string): Promise<CrmMonth> {
   const within = (col: string) => `to_char(${col} at time zone $1, 'YYYY-MM') = $2`;
-  const [[p], touches, [won]] = await Promise.all([
+  const [[p], touches, [won], [c]] = await Promise.all([
     query<{ added: string | number; referred: string | number }>(`select count(*) as added, count(*) filter (where partner_id is not null) as referred from leads where source <> 'import' and ${within("created_at")}`, [tz, month]),
     query<{ how: Touch; n: string | number }>(`select how, count(*) as n from partner_touches where ${within("at")} group by how`, [tz, month]),
     query<{ n: string | number }>(`select count(*) as n from wins where ${within("won_at")}`, [tz, month]),
+    query<{ called: string | number; talked: string | number; meetings: string | number }>(
+      `select count(distinct lead_id) as called, count(distinct lead_id) filter (where result in ('talked', 'meeting', 'not_interested')) as talked,
+         count(distinct lead_id) filter (where result = 'meeting') as meetings from lead_touches where ${within("at")}`, [tz, month]),
   ]);
   const t = (...how: Touch[]) => touches.filter((x) => how.includes(x.how)).reduce((a, x) => a + Number(x.n), 0);
-  return { added: Number(p.added), referred: Number(p.referred), calls: t("call"), visits: t("visit"), written: t("email", "letter"), won: Number(won.n) };
+  return { added: Number(p.added), referred: Number(p.referred), calls: t("call"), visits: t("visit"), written: t("email", "letter"), won: Number(won.n), called: Number(c.called), talked: Number(c.talked), meetings: Number(c.meetings) };
 }

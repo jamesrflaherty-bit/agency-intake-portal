@@ -54,7 +54,7 @@ export default async function ComingUpPage({ searchParams }: { searchParams: Pro
           <ul className="mt-6 divide-y divide-line border-y border-line">
             {later.slice(0, 40).map(({ policy: p, lead }) => (
               <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-x-6 py-3.5">
-                <span><Link href={`/agent/leads/${lead.id}`} className="font-strong underline-offset-4 hover:underline">{lead.firstName} {lead.lastName}</Link> <span className="text-soft">{POLICY_LABELS[p.kind]}{p.amount != null && `, ${usd(p.amount)}`}</span></span>
+                <span><Link href={`/agent/leads/${lead.id}`} className="-my-2.5 inline-block py-2.5 font-strong underline-offset-4 hover:underline">{lead.firstName} {lead.lastName}</Link> <span className="text-soft">{POLICY_LABELS[p.kind]}{p.amount != null && `, ${usd(p.amount)}`}</span></span>
                 <span className="text-soft">{prettyDate(p.keyDate)}</span>
               </li>
             ))}
@@ -76,7 +76,7 @@ function Row({ o: { policy: p, lead }, first, todayIso }: { o: Opportunity; firs
         <span className="mt-1.5 block text-base">{months ? "months" : n === 1 ? "day" : "days"}{d < 0 ? " ago" : ""}</span>
       </p>
       <div className="min-w-0 py-5">
-        <Link href={`/agent/leads/${lead.id}`} className={`underline-offset-4 hover:underline ${first ? "lead-name" : "text-xl font-strong"}`}>{lead.firstName} {lead.lastName}</Link>
+        <Link href={`/agent/leads/${lead.id}`} className={`-my-2.5 inline-block py-2.5 underline-offset-4 hover:underline ${first ? "lead-name" : "text-xl font-strong"}`}>{lead.firstName} {lead.lastName}</Link>
         <p className="mt-0.5 text-base"><span className="font-strong">{p.amount != null && usd(p.amount)}</span> {POLICY_LABELS[p.kind]}{p.carrier && `, ${p.carrier}`}</p>
         <p className="text-base text-soft">{p.kind === "annuity" ? "Guarantee" : "Term"} {d < 0 ? "ended" : "ends"} {prettyDate(p.keyDate)}</p>
       </div>

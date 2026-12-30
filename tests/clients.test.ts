@@ -69,7 +69,7 @@ const hoursAgo = (h: number) => new Date(T - h * 3600_000);
 const lead = (id: string, over: Partial<Lead> = {}): Lead => ({
   id, createdAt: hoursAgo(1), updatedAt: hoursAgo(0), source: "estimator", status: "new", firstName: id, lastName: "", email: "", phone: "",
   smsConsent: false, smsConsentAt: null, emailOptOut: false, smsOptOut: false, interests: [], calc: [], intake: null, intakeSubmittedAt: null,
-  reviewDate: null, policyAnniversary: null, unsubscribeToken: "", estimates: [], estimateValue: null, wonAt: null, jobValue: null, address: "", doNotCall: false, partnerId: null, ...over,
+  reviewDate: null, policyAnniversary: null, unsubscribeToken: "", estimates: [], estimateValue: null, wonAt: null, jobValue: null, address: "", doNotCall: false, partnerId: null, rating: null, ...over,
 });
 const est = (kind: "estimate" | "visit", h: number) => ({ kind, ref: "A", project: "Privacy fence", low: 5000, high: 7000, summary: "", at: hoursAgo(h).toISOString() });
 

@@ -7,18 +7,24 @@ import { formatDate, formatPhone } from "@/lib/format";
 import { Pipeline } from "@/components/Pipeline";
 import { CallQueue } from "./_parts/CallQueue";
 import { FollowUps } from "./_parts/FollowUps";
+import { InstallApp } from "./_parts/InstallApp";
 import { NextDate, Today } from "./_parts/Today";
-import { comingUp, heldProducts, listPartners, openFollowUps } from "@/lib/crm";
+import { comingUp, heldProducts, listPartners, openFollowUps, openTries, policyFacts, scoreAll } from "@/lib/crm";
+import { byRating, RATING_DO, RATING_LABELS, RATINGS } from "@/lib/lead-score";
+import { RatingBadge, RatingBars, ScoreGuide } from "./_parts/Rating";
 import { today } from "@/lib/septic-dates";
 import { addLeadAction } from "./actions";
 import { StatusBadge } from "@/components/StatusBadge";
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; error?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ status?: string; rating?: string; sort?: string; q?: string; error?: string }> }) {
   const cfg = getConfig();
   const sp = await searchParams;
   const status = (LEAD_STATUSES as readonly string[]).includes(sp.status ?? "") ? (sp.status as LeadStatus) : undefined;
   const [leads, totals] = await Promise.all([listLeads({ status, search: sp.q }), stageTotals()]);
   const now = new Date();
+  const crm = cfg.features.crm;
+  const rating = crm ? RATINGS.find((r) => r === sp.rating) : undefined;
+  const newest = !crm || sp.sort === "new";
   const systems = cfg.features.septic ? await listSystems() : [];
   const due = new Set(systems.filter((s) => needsCall(s, now, cfg)).map((s) => s.leadId));
   const total = LEAD_STATUSES.reduce((a, s) => a + totals[s].n, 0);
@@ -26,18 +32,39 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const tab = (s?: LeadStatus) => {
     const qs = new URLSearchParams();
     if (s) qs.set("status", s);
+    if (rating) qs.set("rating", rating);
+    if (newest) qs.set("sort", "new");
     if (sp.q) qs.set("q", sp.q);
     return `/agent${qs.size ? `?${qs}` : ""}#leads`;
   };
 
   const todayIso = today(now, cfg.agency.timezone);
-  const [follow, partners, held] = cfg.features.crm ? await Promise.all([openFollowUps(), listPartners(), heldProducts()]) : [[], [], new Map<string, string>()];
-  const dates = cfg.features.crm && !status && !sp.q ? (await comingUp(todayIso)).now : [];
+  const [follow, partners, held, tries] = crm ? await Promise.all([openFollowUps(), listPartners(), policyFacts(), openTries()]) : [[], [], new Map(), new Map()];
+  const scores = crm ? scoreAll(leads, held, tries, now, todayIso) : new Map();
+  const dates = crm && !status && !sp.q && !rating ? (await comingUp(todayIso, leads)).now : [];
   const queue = callQueue(leads, due);
   const dueNow = follow.filter((f) => f.due <= todayIso);
 
-  const filtered = !!status || !!sp.q;
-  const listed = leads.slice(0, 200);
+  const filtered = !!status || !!sp.q || !!rating;
+  const count = (r: (typeof RATINGS)[number]) => leads.filter((l) => scores.get(l.id)?.rating === r).length;
+  const matching = rating ? leads.filter((l) => scores.get(l.id)?.rating === rating) : leads;
+  // Best first, a few under each level so a big book still opens fast. Any other view is one plain list.
+  const sorted = newest ? matching : matching.map((l) => ({ l, score: scores.get(l.id) ?? null, at: l.createdAt.getTime() })).sort(byRating).map((x) => x.l);
+  const most = !crm ? 200 : newest || rating || sp.q ? 100 : 12;
+  const groups = (newest ? [{ key: "all", title: "", todo: "", all: sorted }] : [
+    ...RATINGS.map((r) => ({ key: r as string, title: RATING_LABELS[r], todo: RATING_DO[r], all: sorted.filter((l) => scores.get(l.id)?.rating === r) })),
+    { key: "closed", title: "Closed", todo: "", all: sorted.filter((l) => !scores.get(l.id)) },
+  ]).filter((g) => g.all.length).map((g) => ({ ...g, rows: g.all.slice(0, most) }));
+  const seeAll = (g: (typeof groups)[number]) => g.title && !rating && g.all.length > g.rows.length
+    ? <Link href={g.key === "closed" ? "/agent?status=closed_lost#leads" : link({ rating: g.key })} className="link inline-flex min-h-11 items-center">See all {g.all.length} {g.title.toLowerCase()}</Link> : null;
+  const link = (o: { rating?: string; sort?: string }) => {
+    const qs = new URLSearchParams();
+    if (status) qs.set("status", status);
+    if (o.rating) qs.set("rating", o.rating);
+    if (o.sort) qs.set("sort", o.sort);
+    if (sp.q) qs.set("q", sp.q);
+    return `/agent${qs.size ? `?${qs}` : ""}#leads`;
+  };
   const share = cfg.features.estimator && cfg.estimator?.publicUrl
     ? { href: cfg.estimator.publicUrl, label: "Open your estimator", text: "They show up here the moment someone sends an estimate. Put the estimator link on your website, Google listing and truck." }
     : cfg.features.septic
@@ -50,7 +77,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <div className={cfg.features.crm ? "space-y-12 md:space-y-20" : "space-y-20"}>
       {!filtered && total > 0 && (cfg.features.crm ? (
         <>
-          <Today date={now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: cfg.agency.timezone })} waiting={queue.length} due={dueNow.length} dates={dates.length} />
+          <Today date={now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: cfg.agency.timezone })} waiting={queue.length} due={dueNow.length} dates={dates.length} best={count("exceptional")} />
           {dates.length > 0 && <NextDate o={dates[0]} more={dates.length - 1} todayIso={todayIso} />}
           {queue.length > 0 && <CallQueue queue={queue} now={now} products={productLabel} />}
         </>
@@ -75,42 +102,64 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {filtered ? <h1 className="title-2">{cfg.features.crm ? "People" : "Leads"}</h1> : <h2 className="title-2">{cfg.features.crm ? "Everyone" : "All leads"}</h2>}
             <form className="flex gap-2" action="/agent" role="search">
               {status && <input type="hidden" name="status" value={status} />}
+              {rating && <input type="hidden" name="rating" value={rating} />}
               <input name="q" defaultValue={sp.q} placeholder="Name, email or phone" aria-label="Search leads by name, email or phone" className="field-input w-full sm:w-72" />
               <button className="btn-secondary">Search</button>
             </form>
           </div>
           <div className="mt-5"><Pipeline totals={totals} showValue={cfg.features.estimator} hrefFor={tab} active={status} /></div>
 
+          {crm && (
+              <nav aria-label="How good a lead" className="mt-7 grid gap-2 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap">
+                {RATINGS.map((r) => (
+                  <Link key={r} href={link({ rating: rating === r ? undefined : r, sort: newest ? "new" : undefined })} aria-current={rating === r ? "true" : undefined}
+                    className={`btn-secondary max-sm:justify-start max-sm:gap-1.5 max-sm:px-2.5 ${rating === r ? "border-brand ring-1 ring-brand" : ""}`}>
+                    <RatingBars rating={r} /> {RATING_LABELS[r]} <span className="font-medium text-soft">{count(r)}</span>
+                  </Link>
+                ))}
+              </nav>
+          )}
+
           {filtered && (
             <p className="mt-5 text-lg">
-              Showing {leads.length} {status ? <strong>{statusLabel(status)}</strong> : null} {leads.length === 1 ? "lead" : "leads"}
+              Showing {matching.length} {rating ? <strong>{RATING_LABELS[rating].toLowerCase()} </strong> : null}{status ? <strong>{statusLabel(status)}</strong> : null} {matching.length === 1 ? "lead" : "leads"}
               {sp.q ? <> matching &ldquo;{sp.q}&rdquo;</> : null}. <Link href="/agent#leads" className="link">Show all</Link>
             </p>
           )}
 
-          {leads.length === 0 ? (
+          {matching.length === 0 ? (
             <p className="mt-5 rounded-box border border-line bg-white p-6 text-lg text-soft">
-              {sp.q ? "Check the spelling, or search by phone number or email instead." : "Leads move here when you change their status."}
+              {sp.q ? "Check the spelling, or search by phone number or email instead." : rating ? "Nobody is at this level right now." : "Leads move here when you change their status."}
             </p>
           ) : (
             <>
-              <table className="mt-8 hidden w-full border-collapse border-y border-line text-left text-base md:table">
+              {crm && (
+                <p className="mt-6 text-base text-soft">
+                  {newest ? "Newest first. " : "Best leads first. "}
+                  <Link href={link({ rating, sort: newest ? undefined : "new" })} className="link">{newest ? "Show the best first" : "Show the newest first"}</Link>
+                </p>
+              )}
+              <table className={`${crm ? "mt-3" : "mt-8"} hidden w-full border-collapse border-y border-line text-left text-base md:table`}>
                 <thead className="border-b border-line text-soft">
                   <tr>
-                    {["Name", cfg.features.crm ? "Product" : "Asked about", "Status", "Came from", "Came in"].map((h) => <th key={h} scope="col" className="py-3 pr-6 font-normal">{h}</th>)}
+                    {["Name", ...(crm ? ["Rating"] : []), cfg.features.crm ? "Product" : "Asked about", "Status", "Came from", "Came in"].map((h) => <th key={h} scope="col" className="py-3 pr-6 font-normal">{h}</th>)}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line">
-                  {listed.map((l) => {
+                {groups.map((g) => (
+                <tbody key={g.key} className="divide-y divide-line border-t border-line first-of-type:border-t-0">
+                  {g.title && <tr><th scope="rowgroup" colSpan={6} className="pb-2 pt-7 font-normal"><span className="text-xl font-strong">{g.title}</span>{g.todo && <span className="ml-3 text-soft">{g.todo}</span>}</th></tr>}
+                  {g.rows.map((l) => {
+                    const score = scores.get(l.id);
                     const ask = leadAsk(l, productLabel);
                     return (
                       <tr key={l.id} className="align-top hover:bg-tint">
                         <td className="py-4 pr-6">
-                          <Link href={`/agent/leads/${l.id}`} className="font-strong underline-offset-4 hover:underline">{l.firstName} {l.lastName}</Link>
+                          <Link href={`/agent/leads/${l.id}`} className="-my-2 inline-block py-2 font-strong underline-offset-4 hover:underline">{l.firstName} {l.lastName}</Link>
                           <span className="block text-soft">{l.phone ? formatPhone(l.phone) : l.email}</span>
                         </td>
+                        {crm && <td className="py-4 pr-6">{score ? <RatingBadge score={score} own={!!l.rating} /> : <span className="text-soft">Closed</span>}</td>}
                         <td className="py-4 pr-6">
-                          {ask.what || held.get(l.id) || <span className="text-soft">Not said</span>}
+                          {ask.what || heldProducts(held.get(l.id)) || <span className="text-soft">Not said</span>}
                           {ask.value && <span className="block font-strong">{ask.value}</span>}
                         </td>
                         <td className="py-4 pr-6">
@@ -122,10 +171,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       </tr>
                     );
                   })}
+                  {seeAll(g) && <tr><td colSpan={6} className="py-2">{seeAll(g)}</td></tr>}
                 </tbody>
+                ))}
               </table>
-              <ul className="mt-6 divide-y divide-line border-y border-line md:hidden">
-                {listed.map((l) => {
+              {groups.map((g) => (
+              <div key={g.key} className="md:hidden">
+              {g.title && <h3 className="mt-8 text-xl font-strong">{g.title}{g.todo && <span className="ml-3 text-base font-normal text-soft">{g.todo}</span>}</h3>}
+              <ul className={`${g.title ? "mt-2" : "mt-6"} divide-y divide-line border-y border-line`}>
+                {g.rows.map((l) => {
+                  const score = scores.get(l.id);
                   const ask = leadAsk(l, productLabel);
                   return (
                     <li key={l.id}>
@@ -135,15 +190,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                           <StatusBadge status={l.status} />
                         </span>
                         <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-base">
-                          <span>{ask.what || held.get(l.id) || SOURCE_LABELS[l.source]}{ask.value && <strong className="ml-2">{ask.value}</strong>}</span>
-                          <span className="text-soft">{formatDate(l.createdAt, cfg.agency.timezone)}</span>
+                          <span className={crm ? "w-full" : ""}>{ask.what || heldProducts(held.get(l.id)) || SOURCE_LABELS[l.source]}{ask.value && <strong className="ml-2">{ask.value}</strong>}</span>
+                          {score ? <RatingBadge score={score} own={!!l.rating} /> : <span className="text-soft">{formatDate(l.createdAt, cfg.agency.timezone)}</span>}
                         </span>
                       </Link>
                     </li>
                   );
                 })}
               </ul>
-              {leads.length > listed.length && <p className="mt-4 text-base text-soft">These are the newest {listed.length} of {leads.length}. Search by name, email or phone to find anyone.</p>}
+              {seeAll(g)}
+              </div>
+              ))}
+              {(newest || rating) && matching.length > most && <p className="mt-4 text-base text-soft">These are the {newest ? "newest" : "best"} {most} of {matching.length}. Search by name, email or phone to find anyone.</p>}
+              {crm && <ScoreGuide />}
             </>
           )}
         </section>
@@ -155,11 +214,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           {total > 0 && <a href="/agent/export" className="btn-secondary">Export to a spreadsheet</a>}
           <Link href="/agent/report" className="btn-secondary md:hidden">This month</Link>
           <Link href="/agent/logins" className="btn-secondary">Logins and phone app</Link>
+          <InstallApp className="btn-secondary" />
         </p>
       )}
 
       <details className="card" open={!!sp.error}>
-        <summary className="cursor-pointer text-lg font-strong">{cfg.features.crm ? "Add a person" : <>Add a lead{cfg.features.insurance && " or existing client"}</>}</summary>
+        <summary className="-my-2 cursor-pointer py-2 text-lg font-strong">{cfg.features.crm ? "Add a person" : <>Add a lead{cfg.features.insurance && " or existing client"}</>}</summary>
         <p className="mt-2 max-w-prose text-base text-soft">
           {!cfg.publicSite ? "Someone who called, stopped in, or was sent to you." : (
             <>

@@ -59,7 +59,7 @@ function Row({ l, first, now, products }: { l: Lead; first: boolean; now: Date; 
         {w.unit && <span className="text-base">{w.unit}</span>}
       </p>
       <div className="min-w-0 py-5">
-        <Link href={`/agent/leads/${l.id}`} className={`underline-offset-4 hover:underline ${first ? "lead-name" : "text-xl font-strong tracking-[-0.015em]"}`}>
+        <Link href={`/agent/leads/${l.id}`} className={`-my-2 inline-block py-2 underline-offset-4 hover:underline ${first ? "lead-name" : "text-xl font-strong tracking-[-0.015em]"}`}>
           {l.firstName} {l.lastName}
         </Link>
         <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-base text-soft">

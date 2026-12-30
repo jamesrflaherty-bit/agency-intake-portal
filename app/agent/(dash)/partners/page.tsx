@@ -4,6 +4,8 @@ import { getConfig } from "@/config";
 import { requireAgent } from "@/lib/auth";
 import { listPartners, openFollowUps, type Partner } from "@/lib/crm";
 import { openDay, PARTNER_LABELS, PARTNER_STAGES, TOUCH_LABELS, TOUCHES, type PartnerStage } from "@/lib/crm-rules";
+import { byRating, RATING_LABELS, scorePartner, type Score } from "@/lib/lead-score";
+import { RatingBars } from "../_parts/Rating";
 import { formatDate, formatPhone } from "@/lib/format";
 import { addDays, prettyDate, today } from "@/lib/septic-dates";
 import { PhoneIcon } from "@/components/SiteChrome";
@@ -22,7 +24,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const count = (s: PartnerStage) => all.filter((p) => p.stage === s).length;
   const stage = PARTNER_STAGES.find((s) => s === sp.stage);
   const order = (p: Partner) => (next.has(p.id) && next.get(p.id)! <= todayIso ? 0 : p.stage === "to_contact" ? 1 : p.stage === "not_now" ? 3 : 2);
-  const shown = all.filter((p) => !stage || p.stage === stage).sort((a, b) => order(a) - order(b));
+  const shown = all.filter((p) => !stage || p.stage === stage).map((p, i) => ({ p, score: scorePartner(p), at: -i })).sort((a, b) => order(a.p) - order(b.p) || byRating(a, b));
   const sent = all.reduce((a, p) => a + p.referrals, 0), fresh = count("to_contact");
 
   return (
@@ -46,14 +48,14 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             ))}
           </nav>
           <ul className="mt-6 divide-y divide-line border-y border-line">
-            {shown.map((p) => <PartnerItem key={p.id} p={p} due={next.get(p.id)} todayIso={todayIso} tz={cfg.agency.timezone} />)}
+            {shown.map(({ p, score }) => <PartnerItem key={p.id} p={p} score={score} due={next.get(p.id)} todayIso={todayIso} tz={cfg.agency.timezone} />)}
           </ul>
         </section>
       )}
 
       <section className="grid gap-5 lg:grid-cols-2">
         <details className="card" open={all.length === 0}>
-          <summary className="cursor-pointer text-lg font-strong">Add a business</summary>
+          <summary className="-my-2 cursor-pointer py-2 text-lg font-strong">Add a business</summary>
           <form action={addPartnersAction} className="mt-4 grid gap-4 sm:grid-cols-2">
             <In name="name" label="Business name" required /><In name="kind" label="Type" placeholder="Accountant" /><In name="city" label="City" /><In name="phone" label="Phone" type="tel" />
             <div className="sm:col-span-2"><In name="website" label="Website" type="url" placeholder="https://" /></div>
@@ -61,7 +63,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           </form>
         </details>
         <details className="card">
-          <summary className="cursor-pointer text-lg font-strong">Add a whole list</summary>
+          <summary className="-my-2 cursor-pointer py-2 text-lg font-strong">Add a whole list</summary>
           <p className="mt-2 text-base text-soft">A CSV file with these columns: name, type, city, phone, website, why. Businesses you already have are skipped.</p>
           <form action={addPartnersAction} className="mt-4 space-y-4">
             <label className="field-label">File<input type="file" name="file" accept=".csv,text/csv" required className="field-input mt-1 font-normal" /></label>
@@ -73,7 +75,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   );
 }
 
-function PartnerItem({ p, due, todayIso, tz }: { p: Partner; due?: string; todayIso: string; tz: string }) {
+function PartnerItem({ p, score, due, todayIso, tz }: { p: Partner; score: Score | null; due?: string; todayIso: string; tz: string }) {
   const last = p.touches[0], late = due && due <= todayIso;
   return (
     <li id={`p-${p.id}`} className="scroll-mt-6 py-6">
@@ -81,6 +83,11 @@ function PartnerItem({ p, due, todayIso, tz }: { p: Partner; due?: string; today
         <div className="min-w-0">
           <h2 className="text-xl font-strong">{p.name}</h2>
           <p className="text-base text-soft">{[p.kind, p.city].filter(Boolean).join(", ")}</p>
+          {score && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 text-base">
+              <RatingBars rating={score.rating} /> {RATING_LABELS[score.rating]} <span className="text-soft">{[...score.reasons].sort((a, b) => b.points - a.points)[0].why}</span>
+            </p>
+          )}
           {p.why && <p className="mt-1.5 max-w-prose text-base">{p.why}</p>}
           <p className="mt-1.5 text-base text-soft">
             {PARTNER_LABELS[p.stage]}{last && `. ${TOUCH_LABELS[last.how]} ${formatDate(last.at, tz)}`}{p.contact && `. Ask for ${p.contact}`}{p.referrals > 0 && `. Sent you ${p.referrals}`}

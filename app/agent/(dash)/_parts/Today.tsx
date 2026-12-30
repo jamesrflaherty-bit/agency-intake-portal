@@ -6,11 +6,12 @@ import { formatPhone, usd } from "@/lib/format";
 import { daysBetween, prettyDate } from "@/lib/septic-dates";
 
 /** The day at a glance: the date, and what's on it. */
-export function Today({ date, waiting, due, dates }: { date: string; waiting: number; due: number; dates: number }) {
+export function Today({ date, waiting, due, dates, best }: { date: string; waiting: number; due: number; dates: number; best: number }) {
   const parts = [
-    dates > 0 && <Link key="d" href="/agent/coming-up" className="link">{dates} {dates === 1 ? "client has a date" : "clients have dates"} coming up</Link>,
-    waiting > 0 && <a key="w" href="#waiting" className="link">{waiting} waiting to hear from you</a>,
-    due > 0 && <a key="f" href="#due" className="link">{due} {due === 1 ? "follow-up" : "follow-ups"} due</a>,
+    dates > 0 && <Link key="d" href="/agent/coming-up" className="link inline-flex min-h-11 items-center">{dates} {dates === 1 ? "client has a date" : "clients have dates"} coming up</Link>,
+    waiting > 0 && <a key="w" href="#waiting" className="link inline-flex min-h-11 items-center">{waiting} waiting to hear from you</a>,
+    due > 0 && <a key="f" href="#due" className="link inline-flex min-h-11 items-center">{due} {due === 1 ? "follow-up" : "follow-ups"} due</a>,
+    best > 0 && <Link key="b" href="/agent?rating=exceptional#leads" className="link inline-flex min-h-11 items-center">{best} exceptional {best === 1 ? "lead" : "leads"}</Link>,
   ].filter(Boolean);
   return (
     <section>

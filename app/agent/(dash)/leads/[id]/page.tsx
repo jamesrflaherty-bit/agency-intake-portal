@@ -11,8 +11,10 @@ import type { LifeResult } from "@/lib/calc/life";
 import { PhoneIcon } from "@/components/SiteChrome";
 import { callQueue, leadAsk, waitingSince, waitTime } from "@/lib/call-queue";
 import { addNoteAction, stopMessagesAction, updateContactAction, updateDatesAction, updateStatusAction } from "../../actions";
-import { CallsAndReferral, LeadFollowUps, OhioSteps, Policies } from "../../_parts/CrmLead";
-import { listPartners, openFollowUps, policiesFor } from "@/lib/crm";
+import { ScorePanel } from "../../_parts/Rating";
+import { scoreLead } from "@/lib/lead-score";
+import { Calls, CallsAndReferral, LeadFollowUps, OhioSteps, Policies } from "../../_parts/CrmLead";
+import { listPartners, openFollowUps, openTries, policiesFor, touchesFor } from "@/lib/crm";
 import { needsCall, today, systemsForLead, SYSTEM_LABELS, prettyDate } from "@/lib/septic";
 
 type Intake = {
@@ -37,10 +39,10 @@ function age(dob?: string) {
   return ` (age ${a})`;
 }
 
-export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; policyError?: string; followError?: string }> }) {
+export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; policyError?: string; followError?: string; callError?: string; logged?: string }> }) {
   const agent = await requireAgent();
   const { id } = await params;
-  const { error, policyError, followError } = await searchParams;
+  const { error, policyError, followError, callError, logged } = await searchParams;
   const lead = await getLead(id);
   if (!lead) notFound();
   await audit(agent.id, "viewed_lead", lead.id);
@@ -53,7 +55,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   ]);
   const tz = cfg.agency.timezone;
   const todayIso = today(new Date(), tz);
-  const crm = cfg.features.crm ? await Promise.all([policiesFor(lead.id), openFollowUps({ leadId: lead.id }), listPartners()]) : null;
+  const crm = cfg.features.crm ? await Promise.all([policiesFor(lead.id), openFollowUps({ leadId: lead.id }), listPartners(), touchesFor(lead.id), openTries(lead.id)]) : null;
+  const score = crm && scoreLead(lead, crm[0], crm[4].get(lead.id) ?? 0, new Date(), todayIso);
   const intake = (lead.intake ?? {}) as Intake;
   const productLabel = Object.fromEntries(cfg.products.map((p) => [p.id, p.label]));
   const questionLabel = Object.fromEntries(cfg.intake.healthQuestions.map((q) => [q.id, q.label]));
@@ -85,7 +88,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
   return (
     <div>
-      <Link href="/agent" className="link block w-fit">{crm ? "Everyone" : "All leads"}</Link>
+      <Link href="/agent" className="link -my-2.5 block w-fit py-2.5">{crm ? "Everyone" : "All leads"}</Link>
 
       <section className="mt-5 border-b border-line pb-10 sm:pb-14">
         <div className="grid gap-8 lg:grid-cols-[1fr_auto]">
@@ -121,16 +124,20 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               {["manual", "import"].includes(lead.source) ? "Added" : "Came in"} {formatDateTime(lead.createdAt, tz)} from {lead.source === "manual" ? "the office" : lead.source === "referral" ? "a referral" : lead.source === "import" ? "your client list" : `the ${SOURCE_LABELS[lead.source].toLowerCase()}`}
               {last?.timeline ? `. Timeline: ${last.timeline}` : ""}
             </p>
+            {crm && <Calls lead={lead} touches={crm[3]} next={crm[1][0]} todayIso={todayIso} tz={tz} error={callError} logged={!!logged} />}
           </div>
-          <form key={lead.status} action={updateStatusAction} className="self-start rounded-box bg-tint p-5 lg:w-80">
+          <div className="self-start rounded-box bg-tint p-5 lg:w-80">
+          {score && <ScorePanel leadId={lead.id} score={score} own={lead.rating} doNotCall={lead.doNotCall} />}
+          <form key={lead.status} action={updateStatusAction}>
             <input type="hidden" name="leadId" value={lead.id} />
             <label className="field-label" htmlFor="lead-status">Status</label>
-            <div className="mb-3"><StatusBadge status={lead.status} /></div>
+            {!crm && <div className="mb-3"><StatusBadge status={lead.status} /></div>}
             <select id="lead-status" name="status" defaultValue={lead.status} className="field-input">
               {LEAD_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
             </select>
             <button className="btn-secondary mt-3 w-full">Save status</button>
           </form>
+          </div>
         </div>
       </section>
 
@@ -270,7 +277,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           {crm && <CallsAndReferral lead={lead} partners={crm[2]} />}
           <Section title="Contact details">
             <details>
-              <summary className="cursor-pointer text-base font-medium text-link">Edit name, phone or address</summary>
+              <summary className={crm ? "link flex min-h-11 w-fit cursor-pointer items-center text-base" : "cursor-pointer text-base font-medium text-link"}>Edit name, phone or address</summary>
               <form key={`${lead.firstName}|${lead.lastName}|${lead.phone}|${lead.address}`} action={updateContactAction} className="mt-3 space-y-3">
                 <input type="hidden" name="leadId" value={lead.id} />
                 {([["firstName", "First name", lead.firstName], ["lastName", "Last name", lead.lastName], ["phone", "Phone", lead.phone], ["address", "Address", lead.address]] as const).map(([name, label, value]) => (

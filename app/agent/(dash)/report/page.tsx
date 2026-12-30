@@ -32,7 +32,6 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const value = cfg.features.estimator && n.estimatedPipeline > 0;
 
   const facts: { k: string; v: string; note?: string }[] = crm ? [
-    { k: `Marked "${cfg.labels.won}"`, v: String(crm.won) },
     { k: "Sent by a partner", v: String(crm.referred) },
     { k: "Calls to partners", v: String(crm.calls) },
     { k: "Visits to partners", v: String(crm.visits), note: crm.written ? `And ${crm.written} ${crm.written === 1 ? "email or letter" : "emails and letters"}` : undefined },
@@ -97,9 +96,26 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </section>
       )}
 
+      {crm && (
+        <section>
+          <h2 className="title-2">From call to client</h2>
+          <p className="mt-3 max-w-prose text-lg text-soft">Insurance agents have long used 10-3-1: call ten people, meet three, and one becomes a client. Here&apos;s your month next to it.</p>
+          <ol className="mt-7 divide-y divide-line border-y border-line">
+            {([["People you called", crm.called, 10], ["Talked to", crm.talked, null], ["Meetings set", crm.meetings, 3], ["New clients", crm.won, 1]] as const).map(([k, v, rule]) => (
+              <li key={k} className="grid grid-cols-[1fr_4rem] items-center gap-x-6 gap-y-2 py-4 sm:grid-cols-[13rem_1fr_4rem]">
+                <span><span className="block text-lg">{k}</span>{rule !== null && rule < 10 && <span className="block text-base text-soft">The rule says {rule} in 10</span>}</span>
+                <span aria-hidden="true" className="h-2.5 max-sm:order-3 max-sm:col-span-2"><span className="block h-full rounded-r-[3px] bg-brand" style={{ width: `${(v / Math.max(1, crm.called, crm.won)) * 100}%` }} /></span>
+                <span className="figure text-right text-4xl">{v}</span>
+              </li>
+            ))}
+          </ol>
+          {crm.called === 0 && <p className="mt-4 text-base text-soft">Tap how each call went on someone&apos;s page and this fills in.</p>}
+        </section>
+      )}
+
       <section>
-        <h2 className="title-2">{crm ? "What you got done" : "What happened next"}</h2>
-        <dl className="mt-7 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="title-2">{crm ? "Partners and referrals" : "What happened next"}</h2>
+        <dl className={`mt-7 grid gap-x-10 gap-y-6 sm:grid-cols-2 ${crm ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
           {facts.map((t) => (
             <div key={t.k} className="border-t border-line pt-4">
               <dt>{t.k}</dt>

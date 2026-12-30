@@ -8,7 +8,8 @@ import { requireAgent } from "@/lib/auth";
 import { audit } from "@/lib/leads";
 import { looksSensitive } from "@/lib/ssn-guard";
 import { openDay, PARTNER_STAGES, planImport, planPartners, POLICY_KINDS, TOUCHES } from "@/lib/crm-rules";
-import { addFollowUp, addPartners, addPolicy, deletePolicy, finishFollowUp, importClients, logTouch, moveFollowUp, setDoNotCall, setPartnerDoNotCall, setPolicyHandled, setReferredBy } from "@/lib/crm";
+import { addFollowUp, addPartners, addPolicy, deletePolicy, finishFollowUp, importClients, logCall, logTouch, moveFollowUp, setDoNotCall, setPartnerDoNotCall, setPolicyHandled, setRating, setReferredBy } from "@/lib/crm";
+import { RATINGS, RESULTS } from "@/lib/lead-score";
 import { addDays, today } from "@/lib/septic-dates";
 
 const id = z.uuid();
@@ -69,6 +70,31 @@ export async function followUpAction(f: FormData) {
   const fid = id.parse(f.get("followUpId"));
   if (f.get("do") === "week") await moveFollowUp(fid, openDay(addDays(today(new Date(), getConfig().agency.timezone), 7), getConfig().openDays));
   else await finishFollowUp(fid);
+  refresh();
+}
+
+/** One tap after a call: it's written down, and the next step is set. */
+export async function logCallAction(f: FormData) {
+  const agent = await crmAgent();
+  const leadId = id.parse(f.get("leadId"));
+  const fail = (m: string): never => redirect(`/agent/leads/${leadId}?callError=${encodeURIComponent(m)}#calls`);
+  const { agency, openDays } = getConfig(), now = new Date(), todayIso = today(now, agency.timezone);
+  const p = z.object({ result: z.enum(RESULTS), body: text(2000), on: date }).safeParse({ result: f.get("result"), body: str(f, "body"), on: str(f, "on") });
+  if (!p.success) return fail("Check the date and the note.");
+  if (looksSensitive(p.data.body)) return fail("Leave out Social Security and card numbers.");
+  if (p.data.result === "meeting" && !p.data.on) return fail("Pick the date of the meeting, then tap Set a meeting.");
+  if (p.data.on && p.data.on < todayIso) return fail("That date has passed. Pick today or later.");
+  await logCall(leadId, agent.id, p.data, now, todayIso, openDays);
+  await audit(agent.id, `call:${p.data.result}`, leadId);
+  refresh();
+  redirect(`/agent/leads/${leadId}?logged=1#calls`);
+}
+
+export async function rateAction(f: FormData) {
+  const agent = await crmAgent();
+  const leadId = id.parse(f.get("leadId"));
+  await setRating(leadId, RATINGS.find((r) => r === f.get("rating")) ?? null);
+  await audit(agent.id, "rated_lead", leadId);
   refresh();
 }
 

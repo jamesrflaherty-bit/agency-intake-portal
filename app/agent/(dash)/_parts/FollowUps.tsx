@@ -15,7 +15,7 @@ export function FollowUps({ items, todayIso, showWho = true }: { items: FollowUp
           <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
             <div className="min-w-0 grow basis-60">
               {showWho && (
-                <Link href={f.leadId ? `/agent/leads/${f.leadId}` : `/agent/partners#p-${f.partnerId}`} className="text-lg font-strong underline-offset-4 hover:underline">{f.who}</Link>
+                <Link href={f.leadId ? `/agent/leads/${f.leadId}#calls` : `/agent/partners#p-${f.partnerId}`} className="-my-2 inline-block py-2 text-lg font-strong underline-offset-4 hover:underline">{f.who}</Link>
               )}
               <p className={showWho ? "text-base" : "text-lg"}>{f.title}</p>
               <p className={`text-base ${d > 0 ? "text-late" : d === 0 ? "text-soon" : "text-soft"}`}>

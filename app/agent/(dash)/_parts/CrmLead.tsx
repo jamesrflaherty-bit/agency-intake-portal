@@ -1,12 +1,64 @@
 import Link from "@/app/agent/AppLink";
 import { usd } from "@/lib/format";
 import type { Lead } from "@/lib/leads";
-import type { FollowUp, Partner, Policy } from "@/lib/crm";
+import type { FollowUp, LeadTouch, Partner, Policy } from "@/lib/crm";
+import { formatDate } from "@/lib/format";
+import { RESULT_LABELS, RESULTS } from "@/lib/lead-score";
 import { getConfig } from "@/config";
 import { keyDateText, openDay, POLICY_KINDS, POLICY_LABELS, worthACall } from "@/lib/crm-rules";
 import { addDays, prettyDate } from "@/lib/septic-dates";
-import { addFollowUpAction, addPolicyAction, deletePolicyAction, doNotCallAction, handledPolicyAction, referredByAction } from "../crm-actions";
+import { addFollowUpAction, addPolicyAction, deletePolicyAction, doNotCallAction, handledPolicyAction, logCallAction, referredByAction } from "../crm-actions";
 import { FollowUps } from "./FollowUps";
+
+/** Tap how the call went. The next one is set from that, so nobody is forgotten. */
+export function Calls({ lead, touches, next, todayIso, tz, error, logged }: { lead: Lead; touches: LeadTouch[]; next?: FollowUp; todayIso: string; tz: string; error?: string; logged: boolean }) {
+  return (
+    <section id="calls" className="mt-9 max-w-3xl scroll-mt-6">
+      <h2 className="title-3">How did the call go?</h2>
+      <p className="mt-1 text-base text-soft">Tap one after each call. Your next reminder sets itself.</p>
+      {logged && !error && (
+        <p role="status" className="mt-3 text-lg text-good">
+          Saved.{next ? ` Next: ${next.title.charAt(0).toLowerCase()}${next.title.slice(1)}, ${next.due === todayIso ? "today" : prettyDate(next.due)}.` : " No reminder set."}
+        </p>
+      )}
+      {error && <p role="alert" className="field-error mt-3">{error}</p>}
+      <form key={touches.length} action={logCallAction} className="mt-4">
+        <input type="hidden" name="leadId" value={lead.id} />
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {RESULTS.map((r) => <button key={r} name="result" value={r} className={`btn-secondary ${r === "not_interested" ? "max-sm:col-span-2" : ""}`}>{RESULT_LABELS[r]}</button>)}
+        </div>
+        <details className="mt-1" open={!!error}>
+          <summary className="link flex min-h-11 w-fit cursor-pointer items-center">Add a note or pick the next date</summary>
+          <div className="mt-2 grid gap-4 sm:grid-cols-[1fr_12rem]">
+            <label className="field-label">Note<input name="body" maxLength={2000} className="field-input mt-1 font-normal" /></label>
+            <label className="field-label">Next date<input type="date" name="on" min={todayIso} className="field-input mt-1 font-normal" /></label>
+          </div>
+          <p className="mt-2 text-base text-soft">Fill these in first, then tap how it went. A meeting needs a date.</p>
+        </details>
+      </form>
+      {touches.length > 0 && (
+        <ul className="mt-4 divide-y divide-line border-y border-line text-base">
+          {touches.slice(0, 5).map((t) => <Touched key={t.id} t={t} tz={tz} />)}
+        </ul>
+      )}
+      {touches.length > 5 && (
+        <details className="mt-1">
+          <summary className="link flex min-h-11 w-fit cursor-pointer items-center">Show {touches.length - 5} earlier</summary>
+          <ul className="divide-y divide-line border-y border-line text-base">{touches.slice(5).map((t) => <Touched key={t.id} t={t} tz={tz} />)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function Touched({ t, tz }: { t: LeadTouch; tz: string }) {
+  return (
+    <li className="py-2.5">
+      <span className="flex justify-between gap-4"><span className="font-strong">{RESULT_LABELS[t.result]}</span><span className="text-soft">{formatDate(t.at, tz)}</span></span>
+      {t.body && <span className="block whitespace-pre-wrap">{t.body}</span>}
+    </li>
+  );
+}
 
 export function Policies({ lead, policies, todayIso, error }: { lead: Lead; policies: Policy[]; todayIso: string; error?: string }) {
   return (
@@ -46,7 +98,7 @@ export function Policies({ lead, policies, todayIso, error }: { lead: Lead; poli
           })}
         </ul>
       )}
-      <details open={!!error || policies.length === 0}>
+      <details open={!!error || (policies.length === 0 && lead.status === "client")}>
         <summary className="link flex min-h-11 w-fit cursor-pointer items-center">Add a policy or annuity</summary>
         <form action={addPolicyAction} className="mt-3 grid gap-4 sm:grid-cols-2">
           <input type="hidden" name="leadId" value={lead.id} />

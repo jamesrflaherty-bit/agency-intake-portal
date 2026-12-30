@@ -1,3 +1,4 @@
+import { InstallApp } from "../_parts/InstallApp";
 import { redirect } from "next/navigation";
 import { requireAgent, sessionToken } from "@/lib/auth";
 import { addAgent, changePassword, listAgents, makeOwner, removeAgent, resetPassword } from "@/lib/agents";
@@ -118,6 +119,7 @@ export default async function LoginsPage({ searchParams }: { searchParams: Promi
       <section>
         <h2 className="title-2">Put it on your phone or computer</h2>
         <p className="mt-3 max-w-prose text-lg text-soft">It gets its own icon and opens like any other app. Sign in once and tick &ldquo;Keep me signed in&rdquo;.</p>
+        <div className="mt-6 empty:hidden"><InstallApp /></div>
         <dl className="mt-8 grid gap-x-10 gap-y-8 border-t border-line pt-8 md:grid-cols-3">
           {DEVICES.map(([d, steps]) => <div key={d}><dt className="text-xl font-strong">{d}</dt><dd className="mt-2 text-base text-soft">{steps}</dd></div>)}
         </dl>
@@ -128,7 +130,7 @@ export default async function LoginsPage({ searchParams }: { searchParams: Promi
 
 const DEVICES = [
   ["iPhone", "Open this page in Safari. Tap the Share button, then Add to Home Screen, then Add."],
-  ["Motorola or other Android", "Open this page in Chrome. Tap the three dots at the top, then Add to Home screen, then Install."],
+  ["Motorola, Samsung or Pixel", "Open this page in Chrome. Tap Install the app above. If you don't see it, tap the three dots at the top, then Add to Home screen, then Install."],
   ["Windows or Mac", "Open this page in Chrome or Edge. Click the install button at the right end of the address bar."],
 ];
 
