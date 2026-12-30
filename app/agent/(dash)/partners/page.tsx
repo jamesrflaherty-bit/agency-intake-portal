@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/app/agent/AppLink";
 import { getConfig } from "@/config";
 import { requireAgent } from "@/lib/auth";
 import { listPartners, openFollowUps, type Partner } from "@/lib/crm";

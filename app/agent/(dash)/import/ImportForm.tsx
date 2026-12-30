@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/agent/AppLink";
 import { useMemo, useState } from "react";
 import { importChunks, planImport, POLICY_LABELS } from "@/lib/crm-rules";
 import { formatPhone, usd } from "@/lib/format";

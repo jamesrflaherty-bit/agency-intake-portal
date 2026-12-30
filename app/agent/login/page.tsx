@@ -53,7 +53,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <h1 className="title-2">{first ? "Create your login" : "Sign in"}</h1>
         {first && (
           <>
-            <p className="text-base text-soft">You&apos;re the first one here. You can add a login for someone else once you&apos;re in.</p>
+            <p className="text-base text-soft">You&apos;re the first one here, so this login is the owner. You can add someone else once you&apos;re in.</p>
             <div>
               <label className="field-label" htmlFor="name">Your name</label>
               <input id="name" name="name" autoComplete="name" required maxLength={80} className="field-input" />

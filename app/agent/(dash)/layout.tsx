@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/agent/AppLink";
 import type { CSSProperties } from "react";
 import { getConfig } from "@/config";
 import { logout, requireAgent } from "@/lib/auth";

@@ -11,7 +11,7 @@ const KEEP_HOURS = 24 * 30;
 const MAX_FAILED = 8;
 const LOCK_MINUTES = 15;
 
-export type Agent = { id: string; email: string; name: string };
+export type Agent = { id: string; email: string; name: string; is_owner: boolean };
 
 export async function login(emailRaw: string, password: string, keep = false): Promise<{ ok: true } | { ok: false; error: string }> {
   const email = emailRaw.trim().toLowerCase();
@@ -57,7 +57,7 @@ export async function currentAgent(): Promise<Agent | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   return one<Agent>(
-    `select a.id, a.email, a.name from sessions s join agents a on a.id = s.agent_id
+    `select a.id, a.email, a.name, a.is_owner from sessions s join agents a on a.id = s.agent_id
      where s.token_hash = $1 and s.expires_at > now()`,
     [sha256(token)],
   );

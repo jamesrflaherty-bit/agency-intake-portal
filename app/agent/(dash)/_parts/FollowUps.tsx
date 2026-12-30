@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/agent/AppLink";
 import { PhoneIcon } from "@/components/SiteChrome";
 import { formatPhone } from "@/lib/format";
 import type { FollowUp } from "@/lib/crm";

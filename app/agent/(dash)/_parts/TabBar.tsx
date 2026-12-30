@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { Pressed } from "@/app/agent/AppLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { isOn, type NavItem } from "./NavLinks";
@@ -24,6 +24,7 @@ export function TabBar({ links }: { links: NavItem[] }) {
             <li key={l.href}>
               <Link href={l.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-[0.8125rem] leading-none ${on ? "font-strong text-ink" : "text-soft"}`}>
                 {on && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-[3px] bg-accent" />}
+                <Pressed className="absolute inset-x-5 top-0 h-[3px] bg-accent" />
                 <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]" strokeWidth={on ? 1.9 : 1.6}>{ICONS[l.href]}</svg>
                 {l.label}
               </Link>

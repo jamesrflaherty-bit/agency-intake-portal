@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/agent/AppLink";
 import { PhoneIcon } from "@/components/SiteChrome";
 import { leadAsk, waitingSince, waitTime, type Wait } from "@/lib/call-queue";
 import { SOURCE_LABELS, statusLabel, type Lead } from "@/lib/leads";

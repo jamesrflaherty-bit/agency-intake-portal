@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/agent/AppLink";
 import { notFound } from "next/navigation";
 import { getConfig } from "@/config";
 import { requireAgent } from "@/lib/auth";

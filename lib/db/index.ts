@@ -57,7 +57,8 @@ async function createDriver(): Promise<Driver> {
 
 async function init(): Promise<Driver> {
   const driver = await createDriver();
-  await migrate(driver);
+  // Set by next.config.ts for hosted builds, which have already done this.
+  if (!process.env.TABLES_READY) await migrate(driver);
   return driver;
 }
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/agent/AppLink";
 import { PhoneIcon } from "@/components/SiteChrome";
 import type { Opportunity } from "@/lib/crm";
 import { keyDateText, POLICY_LABELS } from "@/lib/crm-rules";

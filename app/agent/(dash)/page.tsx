@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/agent/AppLink";
 import { getConfig } from "@/config";
 import { LEAD_STATUSES, SOURCE_LABELS, statusLabel, listLeads, stageTotals, type LeadStatus } from "@/lib/leads";
 import { callQueue, leadAsk } from "@/lib/call-queue";

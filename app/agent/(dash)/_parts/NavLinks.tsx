@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { Pressed } from "@/app/agent/AppLink";
 import { usePathname } from "next/navigation";
 
 export type NavItem = { href: string; label: string };
@@ -17,9 +17,10 @@ export function NavLinks({ links }: { links: NavItem[] }) {
             key={l.href}
             href={l.href}
             aria-current={on ? "page" : undefined}
-            className={`flex min-h-14 items-center border-b-2 pt-0.5 text-base ${on ? "border-ink font-strong" : "border-transparent text-soft underline-offset-4 hover:underline"}`}
+            className={`relative flex min-h-14 items-center border-b-2 pt-0.5 text-base ${on ? "border-ink font-strong" : "border-transparent text-soft underline-offset-4 hover:underline"}`}
           >
             {l.label}
+            <Pressed className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-ink" />
           </Link>
         );
       })}

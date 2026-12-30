@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/agent/AppLink";
 import { usd } from "@/lib/format";
 import type { Lead } from "@/lib/leads";
 import type { FollowUp, Partner, Policy } from "@/lib/crm";

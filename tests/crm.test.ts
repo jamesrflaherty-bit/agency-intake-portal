@@ -181,4 +181,41 @@ describe("logins", () => {
     expect(await changePassword(me.id, "long-enough-pass", "brand-new-password", "")).toBe(true);
     expect(await changePassword(me.id, "long-enough-pass", "x".repeat(12), "")).toBe(false);
   });
+
+  it("has one owner, who alone can hand over, reset and remove", async () => {
+    const { query } = await import("@/lib/db");
+    const { addAgent, createAgent, listAgents, makeOwner, removeAgent, resetPassword } = await import("@/lib/agents");
+    const { verifyPassword } = await import("@/lib/crypto");
+    await query("delete from agents");
+    await createAgent("dad@example.com", "Dad", "long-enough-pass");
+    await addAgent("me@example.com", "Me", "long-enough-pass");
+    const id = async (n: string) => (await listAgents()).find((a) => a.name === n)!.id;
+    const owners = async () => (await listAgents()).filter((a) => a.is_owner).map((a) => a.name);
+    const [dad, me] = [await id("Dad"), await id("Me")];
+    expect(await owners()).toEqual(["Dad"]);
+    for (const r of [makeOwner(me, me), removeAgent(me, dad), resetPassword(me, dad, "stolen-password")]) expect(await r).toBe(false);
+    expect(await makeOwner(dad, dad)).toBe(false);
+    expect(await makeOwner(dad, crypto.randomUUID())).toBe(false);
+    expect(await makeOwner(dad, me)).toBe(true);
+    expect(await owners()).toEqual(["Me"]);
+    for (const r of [makeOwner(dad, dad), removeAgent(dad, me), resetPassword(dad, me, "stolen-password")]) expect(await r).toBe(false);
+    await query("insert into sessions (token_hash, agent_id, expires_at) values ('t', $1, now() + interval '1 day')", [dad]);
+    expect(await resetPassword(me, dad, "a-brand-new-pass")).toBe(true);
+    expect(await query("select 1 from sessions where agent_id = $1", [dad])).toHaveLength(0);
+    expect(verifyPassword("a-brand-new-pass", (await query<{ password_hash: string }>("select password_hash from agents where id = $1", [dad]))[0].password_hash)).toBe(true);
+    expect(await removeAgent(me, me)).toBe(false);
+    expect(await removeAgent(me, dad)).toBe(true);
+    expect(await owners()).toEqual(["Me"]);
+  });
+
+  it("makes the earliest login the owner on a database that already has logins", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const { readFile } = await import("node:fs/promises");
+    const pg = new PGlite();
+    for (const f of ["001_init", "002_lead_hub", "003_agency_crm"]) await pg.exec(await readFile(`db/migrations/${f}.sql`, "utf8"));
+    await pg.exec("insert into agents (email, name, password_hash, created_at) values ('b@x.com','Second','x', now()), ('a@x.com','First','x', now() - interval '1 hour')");
+    await pg.exec(await readFile("db/migrations/004_owner.sql", "utf8"));
+    expect((await pg.query("select name from agents where is_owner")).rows).toEqual([{ name: "First" }]);
+    await pg.close();
+  });
 });

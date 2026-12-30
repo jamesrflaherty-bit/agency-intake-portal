@@ -6,3 +6,4 @@ export const loginInput = z.object({
   email: z.string().trim().pipe(z.email("Check the email address.")),
   password: passwordInput,
 });
+export const idInput = z.uuid();
