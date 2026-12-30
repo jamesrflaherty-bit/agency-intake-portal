@@ -7,7 +7,8 @@ import { requireAgent } from "@/lib/auth";
 import { addNote, audit, LEAD_STATUSES, setOptOut, updateContact, updateLead, upsertLead } from "@/lib/leads";
 import { dispatchDue, enqueueReviewRequest } from "@/lib/notify/nurture";
 import { getConfig } from "@/config";
-import { addContact } from "@/lib/crm";
+import { addContact, dropReferralReminder, remindToAskForReferrals } from "@/lib/crm";
+import { today } from "@/lib/septic-dates";
 import { phoneSchema } from "@/lib/intake-schema";
 import { looksSensitive } from "@/lib/ssn-guard";
 
@@ -20,8 +21,13 @@ export async function updateStatusAction(formData: FormData) {
   const status = z.enum(LEAD_STATUSES).parse(formData.get("status"));
   const { newlyWon } = await updateLead(leadId, { status });
   await audit(agent.id, `status:${status}`, leadId);
+  const cfg = getConfig();
+  if (cfg.features.crm) {
+    if (newlyWon) await remindToAskForReferrals(leadId, today(new Date(), cfg.agency.timezone), cfg.openDays);
+    else if (status !== "client") await dropReferralReminder(leadId);
+  }
   // Newly won: queue the review request (sent after config.reviews.delayHours, once per lead).
-  if (newlyWon && (await enqueueReviewRequest(leadId))) await dispatchDue(new Date(), getConfig());
+  if (newlyWon && (await enqueueReviewRequest(leadId))) await dispatchDue(new Date(), cfg);
   revalidatePath(`/agent/leads/${leadId}`);
 }
 

@@ -1,7 +1,9 @@
 import Link from "@/app/agent/AppLink";
 import { getConfig } from "@/config";
 import { requireAgent } from "@/lib/auth";
-import { crmMonth } from "@/lib/crm";
+import { crmMonth, levelResults } from "@/lib/crm";
+import { checkScores, RATING_LABELS, RATINGS } from "@/lib/lead-score";
+import { RatingBars } from "../_parts/Rating";
 import { usd } from "@/lib/format";
 import { SOURCE_LABELS, stageTotals, type LeadSource } from "@/lib/leads";
 import { monthlyNumbers, ownerEmail } from "@/lib/notify/owner";
@@ -24,7 +26,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const current = monthKey(new Date(), cfg.agency.timezone);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? "") ? sp.month! : current;
-  const [n, totals, crm] = await Promise.all([monthlyNumbers(month, cfg), stageTotals(), cfg.features.crm ? crmMonth(month, cfg.agency.timezone) : null]);
+  const [n, totals, crm, levels] = await Promise.all([monthlyNumbers(month, cfg), stageTotals(), cfg.features.crm ? crmMonth(month, cfg.agency.timezone) : null, cfg.features.crm ? levelResults() : []]);
   const [y, m] = month.split("-").map(Number);
   const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
@@ -49,7 +51,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-16 sm:space-y-24">
       <section>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <p className="text-lg text-soft">{monthLabel(month)}{month === current && " so far"}</p>
           <nav aria-label="Month" className="flex flex-wrap gap-2">
             <Link className="btn-secondary btn-sm" href={`/agent/report?month=${prev}`}>{monthLabel(prev)}</Link>
@@ -110,6 +112,31 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
             ))}
           </ol>
           {crm.called === 0 && <p className="mt-4 text-base text-soft">Tap how each call went on someone&apos;s page and this fills in.</p>}
+        </section>
+      )}
+
+      {crm && (
+        <section>
+          <h2 className="title-2">Are the scores right?</h2>
+          <p className="mt-3 max-w-prose text-lg text-soft">{checkScores(levels)}</p>
+          {levels.length > 0 && (
+            <table className="mt-7 w-full max-w-3xl border-y border-line text-left text-base">
+              <thead className="border-b border-line text-soft"><tr>{["Level on the first call", "Called", "Became clients"].map((h) => <th key={h} scope="col" className="py-3 pr-4 align-bottom font-normal">{h}</th>)}</tr></thead>
+              <tbody className="divide-y divide-line">
+                {RATINGS.map((r) => {
+                  const x = levels.find((l) => l.rating === r) ?? { called: 0, won: 0 };
+                  return (
+                    <tr key={r}>
+                      <th scope="row" className="py-3 pr-4 font-normal"><span className="flex items-center gap-2.5"><RatingBars rating={r} />{RATING_LABELS[r]}</span></th>
+                      <td className="py-3 pr-4">{x.called}</td>
+                      <td className="py-3 pr-4">{x.won}{x.called >= 5 && <span className="ml-2 text-soft">{Math.round((x.won / x.called) * 100)}%</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          <p className="mt-4 max-w-prose text-base text-soft">Counts everyone you&apos;ve called since this started, not only this month. People who were already clients aren&apos;t counted.</p>
         </section>
       )}
 

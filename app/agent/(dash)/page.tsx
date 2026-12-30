@@ -9,7 +9,8 @@ import { CallQueue } from "./_parts/CallQueue";
 import { FollowUps } from "./_parts/FollowUps";
 import { InstallApp } from "./_parts/InstallApp";
 import { NextDate, Today } from "./_parts/Today";
-import { comingUp, heldProducts, listPartners, openFollowUps, openTries, policyFacts, scoreAll } from "@/lib/crm";
+import { QuietClients } from "./_parts/QuietClients";
+import { comingUp, heldProducts, listPartners, openFollowUps, openTries, policyFacts, quietClients, scoreAll } from "@/lib/crm";
 import { byRating, RATING_DO, RATING_LABELS, RATINGS } from "@/lib/lead-score";
 import { RatingBadge, RatingBars, ScoreGuide } from "./_parts/Rating";
 import { today } from "@/lib/septic-dates";
@@ -42,6 +43,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [follow, partners, held, tries] = crm ? await Promise.all([openFollowUps(), listPartners(), policyFacts(), openTries()]) : [[], [], new Map(), new Map()];
   const scores = crm ? scoreAll(leads, held, tries, now, todayIso) : new Map();
   const dates = crm && !status && !sp.q && !rating ? (await comingUp(todayIso, leads)).now : [];
+  const quiet = crm && !status && !sp.q && !rating ? await quietClients(leads, held, scores, now, todayIso) : [];
   const queue = callQueue(leads, due);
   const dueNow = follow.filter((f) => f.due <= todayIso);
 
@@ -87,6 +89,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <section id="due" className="scroll-mt-6">
           <h2 className="title-2">{dueNow.length === 1 ? "1 follow-up due" : `${dueNow.length} follow-ups due`}</h2>
           <div className="mt-6"><FollowUps items={dueNow} todayIso={todayIso} /></div>
+        </section>
+      )}
+
+      {quiet.length > 0 && (
+        <section id="quiet" className="scroll-mt-6">
+          <h2 className="title-2">Clients who haven&apos;t heard from you</h2>
+          <p className="mt-2 text-lg text-soft">{quiet.length > 3 ? "Start with these three. More come up as you go." : "A quick call keeps them with you."}</p>
+          <div className="mt-6"><QuietClients items={quiet.slice(0, 3)} held={held} now={now} todayIso={todayIso} /></div>
+          {quiet.length > 3 && <Link href="/agent/keep-in-touch" className="link mt-2 inline-flex min-h-11 items-center">See all {quiet.length}</Link>}
         </section>
       )}
 

@@ -18,6 +18,7 @@ export function FollowUps({ items, todayIso, showWho = true }: { items: FollowUp
                 <Link href={f.leadId ? `/agent/leads/${f.leadId}#calls` : `/agent/partners#p-${f.partnerId}`} className="-my-2 inline-block py-2 text-lg font-strong underline-offset-4 hover:underline">{f.who}</Link>
               )}
               <p className={showWho ? "text-base" : "text-lg"}>{f.title}</p>
+              {f.why === "referral" && <p className="max-w-prose text-base text-soft">Ask: &ldquo;Who do you know with a CD coming due, a new house, or a new baby?&rdquo;</p>}
               <p className={`text-base ${d > 0 ? "text-late" : d === 0 ? "text-soon" : "text-soft"}`}>
                 {d > 0 ? `${d} ${d === 1 ? "day" : "days"} late` : d === 0 ? "Today" : prettyDate(f.due)}
               </p>

@@ -4,7 +4,7 @@ import Link, { Pressed } from "@/app/agent/AppLink";
 import { usePathname } from "next/navigation";
 
 export type NavItem = { href: string; label: string };
-export const isOn = ({ href }: NavItem, path: string) => (href === "/agent" ? path === "/agent" || path.startsWith("/agent/leads") : path.startsWith(href));
+export const isOn = ({ href }: NavItem, path: string) => (href === "/agent" ? path === "/agent" || path.startsWith("/agent/leads") || path === "/agent/keep-in-touch" : path.startsWith(href));
 
 export function NavLinks({ links }: { links: NavItem[] }) {
   const path = usePathname();

@@ -1,7 +1,7 @@
 import { query, transaction } from "@/lib/db";
 import { blindIndex, decOrNull, encOrNull, encrypt, randomToken } from "@/lib/crypto";
 import { getLead, listLeads, updateLead, upsertLead, type Lead, type LeadSource, type LeadStatus } from "@/lib/leads";
-import { MAX_TRIES, nextStep, scoreLead, type Rating, type Result, type Score, type ScorePolicy } from "@/lib/lead-score";
+import { byRating, isQuiet, MAX_TRIES, nextStep, scoreLead, type LevelResult, type Rating, type Result, type Score, type ScorePolicy } from "@/lib/lead-score";
 import { addDays } from "@/lib/septic-dates";
 import { ASKED_DAYS, clientGap, GAPS, openDay, POLICY_LABELS, worthACall, type Gap, type ImportRow, type PartnerRow, type PartnerStage, type PolicyKind, type Touch } from "@/lib/crm-rules";
 
@@ -162,12 +162,14 @@ export async function logCall(leadId: string, agentId: string, c: { result: Resu
     : meeting && !client && lead.status !== "quoted" ? "booked"
     : lead.status === "new" || (c.result === "talked" && lead.status === "closed_lost") ? "contacted" : lead.status;
   const rating = scoreLead({ ...lead, status }, policies, tries, now, todayIso)?.rating ?? "normal";
+  // What the score said before this call, so the report can check it against who became a client.
+  const level = client ? null : (scoreLead(lead, policies, before.get(leadId) ?? 0, now, todayIso)?.auto ?? null);
   const step = c.result === "meeting" ? null : nextStep(c.result, tries, rating, client);
   const next = meeting ? { due: c.on, title: "Meeting" }
     : c.on ? { due: c.on, title: step && tries >= MAX_TRIES ? step.title : "Call back" }
     : step && { due: openDay(addDays(todayIso, step.days), openDays), title: step.title };
   await transaction(async (tx) => {
-    await tx.query("insert into lead_touches (lead_id, agent_id, result, body_enc) values ($1,$2,$3,$4)", [leadId, agentId, c.result, encOrNull(c.body)]);
+    await tx.query("insert into lead_touches (lead_id, agent_id, result, body_enc, rating) values ($1,$2,$3,$4,$5)", [leadId, agentId, c.result, encOrNull(c.body), level]);
     // Reminders that asked for this call have done their job. A meeting, or one set by hand for later, stays.
     await tx.query("update follow_ups set done_at = now() where lead_id = $1 and done_at is null and (auto or due_date <= $2)", [leadId, todayIso]);
     if (next) await tx.query("insert into follow_ups (lead_id, due_date, title_enc, auto) values ($1,$2,$3,$4)", [leadId, next.due, encrypt(next.title), !meeting]);
@@ -175,9 +177,60 @@ export async function logCall(leadId: string, agentId: string, c: { result: Resu
   if (status !== lead.status) await updateLead(leadId, { status });
 }
 
+// ---------- keeping in touch with clients ----------
+
+export type QuietClient = { lead: Lead; score: Score; last: Date | null };
+/**
+ * Clients who haven't heard from the agent in longer than their level calls for, best first.
+ * Anyone with a reminder set, or a date already on the calling list, is being looked after.
+ */
+export async function quietClients(leads: Lead[], policies: Map<string, ScorePolicy[]>, scores: Map<string, Score | null>, now: Date, todayIso: string): Promise<QuietClient[]> {
+  type R = { id: string; last: Date | string | null };
+  // Someone brought in with a list has no history here. Anyone else was at least in touch the day they were added.
+  const rows = await query<R>(
+    `select l.id, greatest(t.at, f.at, l.won_at, case when l.source <> 'import' then l.created_at end) as last
+     from leads l
+       left join (select lead_id, max(at) as at from lead_touches group by lead_id) t on t.lead_id = l.id
+       left join (select lead_id, max(done_at) as at, bool_or(done_at is null) as open from follow_ups where lead_id is not null group by lead_id) f on f.lead_id = l.id
+     where l.status = 'client' and not coalesce(f.open, false)`,
+  );
+  const last = new Map(rows.map((r) => [r.id, r.last ? new Date(r.last) : null]));
+  return leads
+    .flatMap((lead) => {
+      const score = scores.get(lead.id), at = last.get(lead.id);
+      if (!score || at === undefined || (policies.get(lead.id) ?? []).some((p) => worthACall(p, todayIso)) || !isQuiet(score.rating, at, now)) return [];
+      return [{ lead, score, last: at }];
+    })
+    // Within a level and score, whoever has waited longest.
+    .sort((a, b) => byRating({ score: a.score, at: -(a.last?.getTime() ?? 0) }, { score: b.score, at: -(b.last?.getTime() ?? 0) }));
+}
+
+const REFERRAL_DAYS = 14;
+/** Two weeks after someone becomes a client, a reminder to ask who else they know. Once per person. */
+export async function remindToAskForReferrals(leadId: string, todayIso: string, openDays: number[]) {
+  await query(
+    `insert into follow_ups (lead_id, due_date, title_enc, why)
+     select $1::uuid, $2::date, $3, 'referral' where not exists (select 1 from follow_ups where lead_id = $1::uuid and why = 'referral')`,
+    [leadId, openDay(addDays(todayIso, REFERRAL_DAYS), openDays), encrypt("Ask who else they know")],
+  );
+}
+/** Marking them a client was a mistake, so the reminder goes too. */
+export async function dropReferralReminder(leadId: string) {
+  await query("delete from follow_ups where lead_id = $1 and why = 'referral' and done_at is null", [leadId]);
+}
+
+/** Everyone called before they were a client, by the level they had on the first call, and how many became one. */
+export async function levelResults(): Promise<LevelResult[]> {
+  const rows = await query<{ rating: Rating; called: number | string; won: number | string }>(
+    `select t.rating, count(*) as called, count(*) filter (where exists (select 1 from wins w where w.lead_id = t.lead_id and w.won_at >= t.at)) as won
+     from (select distinct on (lead_id) lead_id, rating, at from lead_touches where rating is not null order by lead_id, at) t group by t.rating`,
+  );
+  return rows.map((r) => ({ rating: r.rating, called: Number(r.called), won: Number(r.won) }));
+}
+
 // ---------- follow-ups ----------
 
-export type FollowUp = { id: string; leadId: string | null; partnerId: string | null; due: string; title: string; who: string; phone: string };
+export type FollowUp = { id: string; leadId: string | null; partnerId: string | null; due: string; title: string; who: string; phone: string; why: string | null };
 
 export async function addFollowUp(on: { leadId?: string; partnerId?: string }, due: string, title: string) {
   await query("insert into follow_ups (lead_id, partner_id, due_date, title_enc) values ($1,$2,$3,$4)", [on.leadId ?? null, on.partnerId ?? null, due, encrypt(title)]);
@@ -188,17 +241,17 @@ export async function finishFollowUp(id: string) {
 export async function moveFollowUp(id: string, due: string) {
   await query("update follow_ups set due_date = $2 where id = $1 and done_at is null", [id, due]);
 }
-type FollowRow = { id: string; lead_id: string | null; partner_id: string | null; due_date: Date | string; title_enc: string; lf: string | null; ll: string | null; lp: string | null; ldnc: boolean | null; pn: string | null; pp: string | null; pdnc: boolean | null };
+type FollowRow = { id: string; lead_id: string | null; partner_id: string | null; due_date: Date | string; title_enc: string; why: string | null; lf: string | null; ll: string | null; lp: string | null; ldnc: boolean | null; pn: string | null; pp: string | null; pdnc: boolean | null };
 export async function openFollowUps(on: { leadId?: string } = {}): Promise<FollowUp[]> {
   const rows = await query<FollowRow>(
-    `select f.id, f.lead_id, f.partner_id, f.due_date, f.title_enc, l.first_name_enc as lf, l.last_name_enc as ll, l.phone_enc as lp, l.do_not_call as ldnc,
+    `select f.id, f.lead_id, f.partner_id, f.due_date, f.title_enc, f.why, l.first_name_enc as lf, l.last_name_enc as ll, l.phone_enc as lp, l.do_not_call as ldnc,
        p.name as pn, p.phone as pp, p.do_not_call as pdnc
      from follow_ups f left join leads l on l.id = f.lead_id left join partners p on p.id = f.partner_id
      where f.done_at is null and ($1::uuid is null or f.lead_id = $1::uuid) order by f.due_date, f.created_at`,
     [on.leadId ?? null],
   );
   return rows.map((r) => ({
-    id: r.id, leadId: r.lead_id, partnerId: r.partner_id, due: iso(r.due_date)!, title: decOrNull(r.title_enc) ?? "",
+    id: r.id, leadId: r.lead_id, partnerId: r.partner_id, why: r.why, due: iso(r.due_date)!, title: decOrNull(r.title_enc) ?? "",
     who: r.pn ?? `${decOrNull(r.lf) ?? ""} ${decOrNull(r.ll) ?? ""}`.trim(), phone: r.ldnc || r.pdnc ? "" : (r.pp ?? decOrNull(r.lp) ?? ""),
   }));
 }

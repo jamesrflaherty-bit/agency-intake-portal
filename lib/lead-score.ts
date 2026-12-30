@@ -111,6 +111,27 @@ export function nextStep(result: Exclude<Result, "meeting">, tries: number, rati
   return { days: TRY_DAYS[Math.min(tries, TRY_DAYS.length) - 1], title: `Try again, call ${tries + 1} of ${MAX_TRIES}` };
 }
 
+/** A client goes quiet when it's been longer than their level calls for. Never means nothing is written down. */
+export function isQuiet(rating: Rating, last: Date | null, now: Date): boolean {
+  return !last || now.getTime() - last.getTime() >= CLIENT_TALK_DAYS[rating] * DAY;
+}
+
+/** How each level has turned out: people called at that level, and how many became clients. */
+export type LevelResult = { rating: Rating; called: number; won: number };
+export const CHECK_CALLED = 30, CHECK_WON = 5;
+
+/** Whether better scores really turn into clients more often. Says so plainly when it's too early to tell. */
+export function checkScores(all: LevelResult[]): string {
+  const called = all.reduce((a, r) => a + r.called, 0), won = all.reduce((a, r) => a + r.won, 0);
+  if (called < CHECK_CALLED || won < CHECK_WON) return `Too early to tell. It takes about ${CHECK_CALLED} people called and ${CHECK_WON} new clients to mean much. So far it's ${called} and ${won}.`;
+  // A level with only a handful of people says nothing either way.
+  const rows = RATINGS.flatMap((r) => all.filter((x) => x.rating === r && x.called >= 5)).map((r) => ({ ...r, rate: r.won / r.called }));
+  if (rows.length < 2) return "Nearly everyone you've called was at the same level, so there's nothing to compare yet.";
+  for (let i = 1; i < rows.length; i++)
+    if (rows[i].rate > rows[i - 1].rate) return `${RATING_LABELS[rows[i].rating]} leads are becoming clients more often than ${RATING_LABELS[rows[i - 1].rating].toLowerCase()} ones, so the points may need changing.`;
+  return rows[0].rate > rows[rows.length - 1].rate ? "Better scores are turning into clients more often, so the points are working." : "Every level is turning into clients about as often, so the points may need changing.";
+}
+
 // ---------- referral partners ----------
 
 /** Which businesses to see first. Someone who already sends people beats everyone else. */

@@ -49,6 +49,7 @@ Turn it on with `features.crm` (see `config/clients/jp-flaherty.ts`). It adds:
 
 - **Coming up** (`/agent/coming-up`): clients to call because an annuity guarantee ends within 4 months or a term policy within a year.
 - **Scores** (`lib/lead-score.ts`): everyone gets 0 to 100 points and a level (Exceptional, Great, Good, Normal), with the reasons shown. The agent's own rating wins. It never uses age, health, income or location.
+- **Keep in touch** (`/agent/keep-in-touch`): clients nobody has called in longer than their level calls for (1, 3, 6 or 12 months), three at a time on the home page. Two weeks after someone becomes a client, a reminder asks who else they know. The report compares each level with who became a client, and says when it's too early to tell.
 - **Call log**: one tap records how a call went and sets the next one. Six tries, then a letter. The report compares calls, meetings and new clients with 10-3-1.
 - **Partners** (`/agent/partners`): local businesses that can refer clients, with calls and visits written down and the next one scheduled.
 - **Follow-ups**: anything promised for a day shows on the leads page that day.
