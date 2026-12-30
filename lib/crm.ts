@@ -1,7 +1,7 @@
 import { query, transaction } from "@/lib/db";
 import { blindIndex, decOrNull, encOrNull, encrypt, randomToken } from "@/lib/crypto";
 import { listLeads, updateLead, upsertLead, type Lead, type LeadSource, type LeadStatus } from "@/lib/leads";
-import { POLICY_LABELS, worthACall, type ImportRow, type PartnerRow, type PartnerStage, type PolicyKind, type Touch } from "@/lib/crm-rules";
+import { ASKED_DAYS, clientGap, GAPS, POLICY_LABELS, worthACall, type Gap, type ImportRow, type PartnerRow, type PartnerStage, type PolicyKind, type Touch } from "@/lib/crm-rules";
 
 const iso = (v: Date | string | null) => (!v ? null : typeof v === "string" ? v.slice(0, 10) : v.toISOString().slice(0, 10));
 const digits = (p: string) => p.replace(/\D/g, "").slice(-10);
@@ -174,4 +174,38 @@ export async function logTouch(partnerId: string, agentId: string, t: { how: Tou
 }
 export async function setPartnerDoNotCall(id: string, on: boolean) {
   await query("update partners set do_not_call = $2 where id = $1", [id, on]);
+}
+
+// ---------- finding leads ----------
+
+/** Clients with something missing, grouped by what to ask them. Anyone with a reminder set, or asked in the last six months, is left out. */
+export async function clientGaps(): Promise<Record<Gap, Lead[]>> {
+  const out = Object.fromEntries(GAPS.map((g) => [g, [] as Lead[]])) as Record<Gap, Lead[]>;
+  const [people, policies, asked] = await Promise.all([
+    listLeads({ status: "client" }),
+    query<{ lead_id: string; kind: PolicyKind }>("select lead_id, kind from policies"),
+    query<{ lead_id: string }>("select distinct lead_id from follow_ups where lead_id is not null and (done_at is null or done_at > now() - make_interval(days => $1))", [ASKED_DAYS]),
+  ]);
+  const kinds = new Map<string, PolicyKind[]>(), skip = new Set(asked.map((a) => a.lead_id));
+  for (const p of policies) kinds.set(p.lead_id, [...(kinds.get(p.lead_id) ?? []), p.kind]);
+  for (const l of people) {
+    const g = skip.has(l.id) ? null : clientGap(kinds.get(l.id) ?? []);
+    if (g) out[g].push(l);
+  }
+  return out;
+}
+
+// ---------- the month ----------
+
+export type CrmMonth = { added: number; referred: number; calls: number; visits: number; written: number; won: number };
+/** What got done in one month. A client list brought in all at once doesn't count as new people. */
+export async function crmMonth(month: string, tz: string): Promise<CrmMonth> {
+  const within = (col: string) => `to_char(${col} at time zone $1, 'YYYY-MM') = $2`;
+  const [[p], touches, [won]] = await Promise.all([
+    query<{ added: string | number; referred: string | number }>(`select count(*) as added, count(*) filter (where partner_id is not null) as referred from leads where source <> 'import' and ${within("created_at")}`, [tz, month]),
+    query<{ how: Touch; n: string | number }>(`select how, count(*) as n from partner_touches where ${within("at")} group by how`, [tz, month]),
+    query<{ n: string | number }>(`select count(*) as n from wins where ${within("won_at")}`, [tz, month]),
+  ]);
+  const t = (...how: Touch[]) => touches.filter((x) => how.includes(x.how)).reduce((a, x) => a + Number(x.n), 0);
+  return { added: Number(p.added), referred: Number(p.referred), calls: t("call"), visits: t("visit"), written: t("email", "letter"), won: Number(won.n) };
 }

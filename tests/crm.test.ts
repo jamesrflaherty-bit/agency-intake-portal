@@ -126,3 +126,59 @@ describe("partners and follow-ups", () => {
     expect(await crm.openFollowUps({ leadId: r.id })).toEqual([]);
   });
 });
+
+describe("private mode", () => {
+  it("shows a signed-out visitor nothing but the sign-in page", async () => {
+    const { privateAccess } = await import("@/lib/access");
+    expect(getConfig().publicSite).toBe(false);
+    for (const p of ["/", "/intake", "/book", "/calculators/life", "/septic", "/agents", "/unsubscribed", "/robots.txt"]) expect(privateAccess(p), p).toBe("sign-in");
+    for (const p of ["/api/intake", "/api/calculator-lead", "/api/estimator-lead", "/api/septic-signup", "/api"]) expect(privateAccess(p), p).toBe("closed");
+    for (const p of ["/agent", "/agent/login", "/agent/export", "/unsubscribe", "/api/unsubscribe", "/api/cron"]) expect(privateAccess(p), p).toBe("allow");
+  });
+});
+
+describe("finding leads", () => {
+  it("sees what a client doesn't have yet", async () => {
+    const { clientGap } = await import("@/lib/crm-rules");
+    expect(clientGap([])).toBe("nothing_on_file");
+    expect(clientGap(["term", "final_expense"])).toBe("life_no_annuity");
+    expect(clientGap(["annuity"])).toBe("annuity_no_life");
+    expect(clientGap(["annuity", "permanent"])).toBeNull();
+    expect(clientGap(["other"])).toBeNull();
+  });
+
+  it("lists clients only, and drops someone once a reminder is set", async () => {
+    const { addContact, addFollowUp, addPolicy, clientGaps, finishFollowUp, openFollowUps } = await import("@/lib/crm");
+    const { id } = await addContact({ firstName: "Gapwoman", phone: "3305550171", source: "manual", status: "client" });
+    const lead = await addContact({ firstName: "Notyet", phone: "3305550172", source: "manual", status: "new" });
+    await addPolicy(id, { kind: "term", carrier: "", amount: null, issueDate: "", keyDate: "" });
+    const names = async () => Object.fromEntries(Object.entries(await clientGaps()).map(([g, l]) => [g, l.map((x) => x.id)]));
+    expect((await names()).life_no_annuity).toContain(id);
+    expect(Object.values(await names()).flat()).not.toContain(lead.id);
+    await addFollowUp({ leadId: id }, "2030-01-01", "Ask about CDs");
+    expect(Object.values(await names()).flat()).not.toContain(id);
+    await finishFollowUp((await openFollowUps({ leadId: id }))[0].id);
+    expect(Object.values(await names()).flat()).not.toContain(id);
+  });
+});
+
+describe("logins", () => {
+  it("makes the first login once, only when switched on, and never overwrites one", async () => {
+    const { query } = await import("@/lib/db");
+    const { addAgent, changePassword, createFirstAgent, listAgents, needsFirstLogin } = await import("@/lib/agents");
+    await query("delete from agents");
+    expect(await needsFirstLogin()).toBe(false);
+    expect(await createFirstAgent("a@example.com", "A", "long-enough-pass")).toBe(false);
+    process.env.FIRST_LOGIN = "1";
+    expect(await needsFirstLogin()).toBe(true);
+    const made = await Promise.all(["a", "b", "c"].map((n) => createFirstAgent(`${n}@example.com`, n, "long-enough-pass")));
+    expect(made.filter(Boolean)).toHaveLength(1);
+    expect(await needsFirstLogin()).toBe(false);
+    delete process.env.FIRST_LOGIN;
+    const [me] = await listAgents();
+    expect(await addAgent(me.email.toUpperCase(), "Someone else", "another-long-pass")).toBe(false);
+    expect(await changePassword(me.id, "wrong", "brand-new-password", "")).toBe(false);
+    expect(await changePassword(me.id, "long-enough-pass", "brand-new-password", "")).toBe(true);
+    expect(await changePassword(me.id, "long-enough-pass", "x".repeat(12), "")).toBe(false);
+  });
+});

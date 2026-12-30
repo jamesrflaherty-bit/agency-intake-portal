@@ -6,12 +6,14 @@ export { createAgent } from "@/lib/agents";
 
 const COOKIE = "agent_session";
 const SESSION_HOURS = 12;
+/** "Keep me signed in", for your own phone or computer. */
+const KEEP_HOURS = 24 * 30;
 const MAX_FAILED = 8;
 const LOCK_MINUTES = 15;
 
 export type Agent = { id: string; email: string; name: string };
 
-export async function login(emailRaw: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function login(emailRaw: string, password: string, keep = false): Promise<{ ok: true } | { ok: false; error: string }> {
   const email = emailRaw.trim().toLowerCase();
   const recent = await one<{ n: number | string }>(
     `select count(*) as n from login_attempts where email = $1 and not succeeded and at > now() - make_interval(mins => $2)`,
@@ -27,7 +29,7 @@ export async function login(emailRaw: string, password: string): Promise<{ ok: t
   if (!agent || !valid) return { ok: false, error: "Email or password is incorrect." };
 
   const token = randomToken(32);
-  const expires = new Date(Date.now() + SESSION_HOURS * 3600_000);
+  const expires = new Date(Date.now() + (keep ? KEEP_HOURS : SESSION_HOURS) * 3600_000);
   await query("insert into sessions (token_hash, agent_id, expires_at) values ($1, $2, $3)", [sha256(token), agent.id, expires]);
   await query("delete from sessions where expires_at < now()");
   (await cookies()).set(COOKIE, token, {
@@ -45,6 +47,10 @@ export async function logout() {
   const token = jar.get(COOKIE)?.value;
   if (token) await query("delete from sessions where token_hash = $1", [sha256(token)]);
   jar.delete(COOKIE);
+}
+
+export async function sessionToken() {
+  return (await cookies()).get(COOKIE)?.value ?? "";
 }
 
 export async function currentAgent(): Promise<Agent | null> {

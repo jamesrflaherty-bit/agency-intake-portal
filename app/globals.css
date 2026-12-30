@@ -15,6 +15,7 @@
   --color-page: var(--page);
   --color-tint: var(--tint);
   --font-sans: var(--font-body);
+  --color-panel: var(--panel);
   --color-studio: var(--studio);
   --color-late: var(--late);
   --color-soon: var(--soon);
@@ -40,10 +41,28 @@
   /* The backdrop behind every scale model, matched to the pictures in public/models. */
   --studio: #e4e5e2;
   --box: 3px;
+  /* Dark area for one important thing at a time. */
+  --panel: #22262a;
+  /* Headings use the body typeface unless a client has its own. */
+  --font-head: var(--font-body);
+  --head-weight: 520;
+  --figure-weight: 480;
+  --figure-track: -0.045em;
   /* States. Always next to words, never on their own. */
   --late: #9c2a20;
   --soon: #83560f;
   --good: #2c6b49;
+}
+
+@font-face { font-family: "Hanken Grotesk Variable"; font-display: swap; font-weight: 100 900; src: url("/brand/fonts/hanken-6.0.1.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Alike"; font-display: swap; font-weight: 400; src: url("/brand/fonts/alike-6.0.0.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* A book serif: one weight, set a little smaller and looser than the sans. */
+[data-heading="alike"] {
+  --head-weight: 400;
+  --figure-weight: 400;
+  --figure-track: -0.02em;
+  font-synthesis: none;
 }
 
 html { scroll-behavior: smooth; }
@@ -70,9 +89,23 @@ h2, h3 { letter-spacing: -0.02em; }
 }
 
 /* Headings: one large, one medium. Everything smaller is body type at the strong weight. */
-@utility title-1 { font-weight: 520; line-height: 1.02; letter-spacing: -0.045em; font-size: clamp(2.375rem, 1.4rem + 4.1vw, 4.5rem); }
-@utility title-2 { font-weight: 520; line-height: 1.08; letter-spacing: -0.036em; font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.625rem); }
-@utility title-3 { @apply text-xl font-strong leading-snug; }
+@utility title-1 {
+  font-family: var(--font-head); font-weight: var(--head-weight); line-height: 1.02; letter-spacing: -0.045em; font-size: clamp(2.375rem, 1.4rem + 4.1vw, 4.5rem);
+  [data-heading="alike"] & { color: var(--brand); line-height: 1.12; letter-spacing: -0.014em; font-size: clamp(2.125rem, 1.6rem + 2.2vw, 3.375rem); }
+}
+@utility title-2 {
+  font-family: var(--font-head); font-weight: var(--head-weight); line-height: 1.08; letter-spacing: -0.036em; font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.625rem);
+  [data-heading="alike"] & { color: var(--brand); line-height: 1.18; letter-spacing: -0.01em; font-size: clamp(1.625rem, 1.4rem + 0.9vw, 2.125rem); }
+}
+@utility title-3 {
+  @apply text-xl font-strong leading-snug;
+  [data-heading="alike"] & { font-family: var(--font-head); font-weight: 400; font-size: 1.375rem; letter-spacing: -0.006em; }
+}
+/* Big numbers, and the one name on a page that matters most. Size comes from the page. */
+@utility figure { font-family: var(--font-head); font-weight: var(--figure-weight); letter-spacing: var(--figure-track); }
+@utility lead-name { font-family: var(--font-head); font-weight: var(--head-weight); @apply text-3xl tracking-tight;
+  [data-heading="alike"] & { letter-spacing: -0.01em; }
+}
 
 /* Shared form styles so every vertical template looks consistent. */
 @utility field-label {

@@ -39,7 +39,7 @@ function varsFor(cfg: ClientConfig, lead: Pick<Lead, "firstName">, extra: Templa
     firstName: greetingName(lead.firstName),
     agencyName: cfg.agency.name,
     agentName: cfg.agent.name,
-    bookingUrl: `${appUrl()}/book`,
+    bookingUrl: cfg.publicSite ? `${appUrl()}/book` : cfg.booking.url,
     phone: cfg.agency.phone,
     reviewUrl: cfg.reviews?.url ?? "",
     ...extra,

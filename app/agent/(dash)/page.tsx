@@ -7,7 +7,8 @@ import { formatDate, formatPhone } from "@/lib/format";
 import { Pipeline } from "@/components/Pipeline";
 import { CallQueue } from "./_parts/CallQueue";
 import { FollowUps } from "./_parts/FollowUps";
-import { heldProducts, listPartners, openFollowUps } from "@/lib/crm";
+import { NextDate, Today } from "./_parts/Today";
+import { comingUp, heldProducts, listPartners, openFollowUps } from "@/lib/crm";
 import { today } from "@/lib/septic-dates";
 import { addLeadAction } from "./actions";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -31,6 +32,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const todayIso = today(now, cfg.agency.timezone);
   const [follow, partners, held] = cfg.features.crm ? await Promise.all([openFollowUps(), listPartners(), heldProducts()]) : [[], [], new Map<string, string>()];
+  const dates = cfg.features.crm && !status && !sp.q ? (await comingUp(todayIso)).now : [];
+  const queue = callQueue(leads, due);
   const dueNow = follow.filter((f) => f.due <= todayIso);
 
   const filtered = !!status || !!sp.q;
@@ -39,14 +42,22 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ? { href: cfg.estimator.publicUrl, label: "Open your estimator", text: "They show up here the moment someone sends an estimate. Put the estimator link on your website, Google listing and truck." }
     : cfg.features.septic
       ? { href: "/septic", label: "Open your sign-up page", text: "They show up here the moment someone signs up for reminders. You can also add existing customers on the systems board." }
-      : { href: "/", label: "Open your website", text: "They show up here the moment someone sends calculator results or fills in the questions. Share the link by email or on your Google listing." };
+      : !cfg.publicSite
+        ? { href: "/agent/import", label: "Bring in your client list", text: "Start with the clients you already have, or add one person below." }
+        : { href: "/", label: "Open your website", text: "They show up here the moment someone sends calculator results or fills in the questions. Share the link by email or on your Google listing." };
 
   return (
-    <div className="space-y-20">
-      {!filtered && total > 0 && <CallQueue queue={callQueue(leads, due)} now={now} products={productLabel} />}
+    <div className={cfg.features.crm ? "space-y-12 md:space-y-20" : "space-y-20"}>
+      {!filtered && total > 0 && (cfg.features.crm ? (
+        <>
+          <Today date={now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: cfg.agency.timezone })} waiting={queue.length} due={dueNow.length} dates={dates.length} />
+          {dates.length > 0 && <NextDate o={dates[0]} more={dates.length - 1} todayIso={todayIso} />}
+          {queue.length > 0 && <CallQueue queue={queue} now={now} products={productLabel} />}
+        </>
+      ) : <CallQueue queue={queue} now={now} products={productLabel} />)}
 
       {!filtered && dueNow.length > 0 && (
-        <section>
+        <section id="due" className="scroll-mt-6">
           <h2 className="title-2">{dueNow.length === 1 ? "1 follow-up due" : `${dueNow.length} follow-ups due`}</h2>
           <div className="mt-6"><FollowUps items={dueNow} todayIso={todayIso} /></div>
         </section>
@@ -54,14 +65,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {total === 0 ? (
         <section className="rounded-box border border-line bg-white p-6 sm:p-10">
-          <h1 className="title-2">No leads yet</h1>
+          <h1 className="title-2">{cfg.publicSite ? "No leads yet" : "Nobody in here yet"}</h1>
           <p className="mt-3 max-w-prose text-lg text-soft">{share.text}</p>
           <a href={share.href} className="btn-primary mt-6">{share.label}</a>
         </section>
       ) : (
         <section id="leads" className="scroll-mt-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            {filtered ? <h1 className="title-2">Leads</h1> : <h2 className="title-2">All leads</h2>}
+            {filtered ? <h1 className="title-2">{cfg.features.crm ? "People" : "Leads"}</h1> : <h2 className="title-2">{cfg.features.crm ? "Everyone" : "All leads"}</h2>}
             <form className="flex gap-2" action="/agent" role="search">
               {status && <input type="hidden" name="status" value={status} />}
               <input name="q" defaultValue={sp.q} placeholder="Name, email or phone" aria-label="Search leads by name, email or phone" className="field-input w-full sm:w-72" />
@@ -140,19 +151,25 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {cfg.features.crm && (
         <p className="flex flex-wrap gap-2">
-          <Link href="/agent/import" className="btn-secondary">Bring in your client list</Link>
+          {(total > 0 || cfg.publicSite) && <Link href="/agent/import" className="btn-secondary">Bring in your client list</Link>}
           {total > 0 && <a href="/agent/export" className="btn-secondary">Export to a spreadsheet</a>}
+          <Link href="/agent/report" className="btn-secondary md:hidden">This month</Link>
+          <Link href="/agent/logins" className="btn-secondary">Logins and phone app</Link>
         </p>
       )}
 
       <details className="card" open={!!sp.error}>
-        <summary className="cursor-pointer text-lg font-strong">Add a lead{cfg.features.insurance && " or existing client"}</summary>
+        <summary className="cursor-pointer text-lg font-strong">{cfg.features.crm ? "Add a person" : <>Add a lead{cfg.features.insurance && " or existing client"}</>}</summary>
         <p className="mt-2 max-w-prose text-base text-soft">
-          {cfg.features.insurance
-            ? "Add clients from your book to get annual review and policy anniversary reminders. "
-            : "Add phone or walk-in leads so everything is in one place. "}
-          Contacts you add here only get email (no SMS consent on file), and don&apos;t get the new-lead follow-up sequence.
-          {cfg.features.septic && " To add an existing septic customer with their system, use the systems board."}
+          {!cfg.publicSite ? "Someone who called, stopped in, or was sent to you." : (
+            <>
+              {cfg.features.insurance
+                ? "Add clients from your book to get annual review and policy anniversary reminders. "
+                : "Add phone or walk-in leads so everything is in one place. "}
+              Contacts you add here only get email (no SMS consent on file), and don&apos;t get the new-lead follow-up sequence.
+              {cfg.features.septic && " To add an existing septic customer with their system, use the systems board."}
+            </>
+          )}
         </p>
         {sp.error && <p className="field-error">{sp.error}</p>}
         <form action={addLeadAction} className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -181,7 +198,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <Input name="policyAnniversary" label="Policy anniversary" type="date" />
             </>
           )}
-          <div className="sm:col-span-2"><button className="btn-primary">Add lead</button></div>
+          <div className="sm:col-span-2"><button className="btn-primary">{cfg.features.crm ? "Add person" : "Add lead"}</button></div>
         </form>
       </details>
     </div>

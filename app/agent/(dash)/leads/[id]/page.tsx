@@ -11,7 +11,7 @@ import type { LifeResult } from "@/lib/calc/life";
 import { PhoneIcon } from "@/components/SiteChrome";
 import { callQueue, leadAsk, waitingSince, waitTime } from "@/lib/call-queue";
 import { addNoteAction, stopMessagesAction, updateContactAction, updateDatesAction, updateStatusAction } from "../../actions";
-import { CallsAndReferral, LeadFollowUps, Policies } from "../../_parts/CrmLead";
+import { CallsAndReferral, LeadFollowUps, OhioSteps, Policies } from "../../_parts/CrmLead";
 import { listPartners, openFollowUps, policiesFor } from "@/lib/crm";
 import { needsCall, today, systemsForLead, SYSTEM_LABELS, prettyDate } from "@/lib/septic";
 
@@ -64,9 +64,28 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   // Asking for a visit sends the same estimate again. Show each one once, newest first.
   const shown = lead.estimates.filter((e, i, all) => !e.ref || !all.slice(i + 1).some((later) => later.ref === e.ref)).reverse();
 
+  const notesSection = (
+    <Section title="Notes">
+      <form action={addNoteAction} className="space-y-2">
+        <input type="hidden" name="leadId" value={lead.id} />
+        <textarea name="body" required maxLength={4000} className="field-input min-h-20" placeholder="Add a note…" />
+        {error && <p className="field-error">{error}</p>}
+        <button className="btn-secondary">Add note</button>
+      </form>
+      <ul className="mt-4 space-y-3">
+        {notes.map((n) => (
+          <li key={n.id} className="rounded-box bg-tint p-3 text-base">
+            <p className="whitespace-pre-wrap text-ink">{n.body}</p>
+            <p className="mt-1 text-base text-soft">{n.agentName ?? "Automatic"}, {formatDateTime(n.createdAt, tz)}</p>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+
   return (
     <div>
-      <Link href="/agent" className="link block w-fit">All leads</Link>
+      <Link href="/agent" className="link block w-fit">{crm ? "Everyone" : "All leads"}</Link>
 
       <section className="mt-5 border-b border-line pb-10 sm:pb-14">
         <div className="grid gap-8 lg:grid-cols-[1fr_auto]">
@@ -118,6 +137,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
       <div className="grid lg:grid-cols-[1fr_22rem] lg:gap-20">
         <div>
           {crm && <Policies lead={lead} policies={crm[0]} todayIso={todayIso} error={policyError} />}
+          {crm && notesSection}
+          {crm && cfg.agency.defaultState === "OH" && <OhioSteps />}
           {shown.length > 0 && (
             <Section title={shown.length > 1 ? "Estimates they sent" : "Estimate they sent"}>
               {shown.map((e, i) => (
@@ -158,7 +179,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           )}
 
           {cfg.features.insurance && !lead.intake && lead.calc.length > 0 && (
-            <div className="py-9 text-soft">No intake form yet. They used a calculator. Call them, or send them to <a href="/intake" className="link">the questions page</a>.</div>
+            <div className="py-9 text-soft">No intake form yet. They used a calculator. {cfg.publicSite ? <>Call them, or send them to <a href="/intake" className="link">the questions page</a>.</> : "Give them a call."}</div>
           )}
 
           {lead.intake && (
@@ -244,22 +265,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
         <aside>
           {crm && <LeadFollowUps lead={lead} items={crm[1]} todayIso={todayIso} error={followError} />}
-          <Section title="Notes">
-            <form action={addNoteAction} className="space-y-2">
-              <input type="hidden" name="leadId" value={lead.id} />
-              <textarea name="body" required maxLength={4000} className="field-input min-h-20" placeholder="Add a note…" />
-              {error && <p className="field-error">{error}</p>}
-              <button className="btn-secondary">Add note</button>
-            </form>
-            <ul className="mt-4 space-y-3">
-              {notes.map((n) => (
-                <li key={n.id} className="rounded-box bg-tint p-3 text-base">
-                  <p className="whitespace-pre-wrap text-ink">{n.body}</p>
-                  <p className="mt-1 text-base text-soft">{n.agentName ?? "Automatic"}, {formatDateTime(n.createdAt, tz)}</p>
-                </li>
-              ))}
-            </ul>
-          </Section>
+          {!crm && notesSection}
 
           {crm && <CallsAndReferral lead={lead} partners={crm[2]} />}
           <Section title="Contact details">
@@ -296,7 +302,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             </Section>
           )}
 
-          {cfg.features.insurance && (
+          {cfg.features.insurance && (!crm || lead.reviewDate || lead.policyAnniversary) && (
           <Section title="Reminders">
             <form key={`${lead.reviewDate}-${lead.policyAnniversary}`} action={updateDatesAction} className="space-y-3">
               <input type="hidden" name="leadId" value={lead.id} />
@@ -314,6 +320,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           </Section>
           )}
 
+          {(!crm || messages.length > 0 || consents.length > 0) && (
           <Section title="Messages">
             <p className="mb-2 text-base text-soft">
               Email: {lead.emailOptOut ? "opted out" : "on"}. Texts: {lead.smsOptOut ? "opted out" : lead.smsConsent ? "agreed" : "not agreed"}.
@@ -347,6 +354,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               </form>
             )}
           </Section>
+          )}
         </aside>
       </div>
     </div>

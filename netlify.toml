@@ -1,0 +1,10 @@
+# One Netlify project per client. Set CLIENT_SLUG, APP_URL, DATA_ENCRYPTION_KEY and CRON_SECRET on the project.
+# The database comes with the project: installing @netlify/database is what creates it.
+# Tables are made by the app itself from db/migrations the first time it runs.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NETLIFY_NEXT_SKEW_PROTECTION = "true"

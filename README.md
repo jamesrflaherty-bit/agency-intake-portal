@@ -53,6 +53,8 @@ Turn it on with `features.crm` (see `config/clients/jp-flaherty.ts`). It adds:
 - **Client list import** (`/agent/import`): a CSV or pasted spreadsheet. Only recognised columns leave the browser. Rows with a Social Security or card number in a saved field are refused.
 - **Do not call**: hides every call button for that person or business.
 
+**Private mode:** `publicSite: false` puts everything behind the sign-in page: public pages redirect to it, the public forms return 404 and search engines are kept out. Only unsubscribe links and the daily job still answer without a login.
+
 Don't commit real client or partner lists. Before going live, replace the values marked "to confirm" in the config.
 
 ## Septic setup

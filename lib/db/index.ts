@@ -4,7 +4,7 @@ import path from "node:path";
 
 /**
  * Tiny SQL adapter with one API over two drivers:
- *  - DATABASE_URL set  -> real Postgres via postgres.js (Supabase, Neon, RDS...)
+ *  - DATABASE_URL set  -> real Postgres via postgres.js (Netlify, Supabase, Neon, RDS...)
  *  - otherwise         -> PGlite (Postgres compiled to WASM) persisted to ./.data,
  *                         so local dev and demos need no database server.
  * Queries use $1, $2 placeholders in both cases.
@@ -21,7 +21,8 @@ type G = typeof globalThis & { __db?: Promise<Driver> };
 const g = globalThis as G;
 
 async function createDriver(): Promise<Driver> {
-  const url = process.env.DATABASE_URL;
+  // Netlify sets NETLIFY_DB_URL itself when a project has its own database.
+  const url = process.env.DATABASE_URL || process.env.NETLIFY_DB_URL;
   if (url) {
     const { default: postgres } = await import("postgres");
     const sql = postgres(url, { max: 5, prepare: false, idle_timeout: 20 });

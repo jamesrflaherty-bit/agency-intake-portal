@@ -37,7 +37,7 @@ export function Pipeline({
                 <span className="text-base">{statusLabel(s)}</span>
               </span>
               <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-3xl font-[480] leading-tight tracking-[-0.04em]">{totals[s].n}</span>
+                <span className="text-3xl figure leading-tight">{totals[s].n}</span>
                 {showValue && totals[s].value > 0 && <span className="text-base text-soft">{usd(totals[s].value)}</span>}
               </span>
             </>

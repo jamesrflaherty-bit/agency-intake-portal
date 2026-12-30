@@ -11,16 +11,19 @@ import { handledPolicyAction } from "../crm-actions";
 
 export const metadata = { title: "Coming up" };
 
-export default async function ComingUpPage() {
+const SHOWN = 50;
+
+export default async function ComingUpPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
   await requireAgent();
   const cfg = getConfig();
   if (!cfg.features.crm) notFound();
   const todayIso = today(new Date(), cfg.agency.timezone);
   const { now, later } = await comingUp(todayIso);
+  const list = (await searchParams).all ? now : now.slice(0, SHOWN);
   const money = now.filter((o) => o.policy.kind === "annuity").reduce((a, o) => a + (o.policy.amount ?? 0), 0);
 
   return (
-    <div className="space-y-20">
+    <div className="space-y-14 md:space-y-20">
       <section>
         <h1 className="title-1">
           {now.length === 0 ? "No dates to call about yet" : `${now.length} ${now.length === 1 ? "client has" : "clients have"} a decision coming`}
@@ -39,9 +42,10 @@ export default async function ComingUpPage() {
         {now.length === 0 && later.length === 0 && <Link href="/agent/import" className="btn-primary mt-7">Bring in your client list</Link>}
         {now.length > 0 && (
           <ol className="mt-10 divide-y divide-line border-y border-line">
-            {now.map((o, i) => <Row key={o.policy.id} o={o} first={i === 0} todayIso={todayIso} />)}
+            {list.map((o, i) => <Row key={o.policy.id} o={o} first={i === 0} todayIso={todayIso} />)}
           </ol>
         )}
+        {list.length < now.length && <Link href="/agent/coming-up?all=1" className="btn-secondary mt-6">Show {now.length - list.length} more</Link>}
       </section>
 
       {later.length > 0 && (
@@ -68,11 +72,11 @@ function Row({ o: { policy: p, lead }, first, todayIso }: { o: Opportunity; firs
   return (
     <li className="grid grid-cols-[6.5rem_1fr] md:grid-cols-[9rem_1fr_auto]">
       <p className={`pt-5 leading-none ${tone}`} aria-label={keyDateText(p, todayIso)}>
-        <span className={`font-[480] tracking-[-0.045em] ${first ? "text-5xl" : "text-3xl"}`}>{months ? Math.round(n / 30.4) : n}</span>
+        <span className={`figure ${first ? "text-5xl" : "text-3xl"}`}>{months ? Math.round(n / 30.4) : n}</span>
         <span className="mt-1.5 block text-base">{months ? "months" : n === 1 ? "day" : "days"}{d < 0 ? " ago" : ""}</span>
       </p>
       <div className="min-w-0 py-5">
-        <Link href={`/agent/leads/${lead.id}`} className={`underline-offset-4 hover:underline ${first ? "text-3xl font-display tracking-tight" : "text-xl font-strong"}`}>{lead.firstName} {lead.lastName}</Link>
+        <Link href={`/agent/leads/${lead.id}`} className={`underline-offset-4 hover:underline ${first ? "lead-name" : "text-xl font-strong"}`}>{lead.firstName} {lead.lastName}</Link>
         <p className="mt-0.5 text-base"><span className="font-strong">{p.amount != null && usd(p.amount)}</span> {POLICY_LABELS[p.kind]}{p.carrier && `, ${p.carrier}`}</p>
         <p className="text-base text-soft">{p.kind === "annuity" ? "Guarantee" : "Term"} {d < 0 ? "ended" : "ends"} {prettyDate(p.keyDate)}</p>
       </div>

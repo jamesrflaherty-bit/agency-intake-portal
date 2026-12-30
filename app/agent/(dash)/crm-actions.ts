@@ -7,7 +7,7 @@ import { getConfig } from "@/config";
 import { requireAgent } from "@/lib/auth";
 import { audit } from "@/lib/leads";
 import { looksSensitive } from "@/lib/ssn-guard";
-import { PARTNER_STAGES, planImport, planPartners, POLICY_KINDS, TOUCHES } from "@/lib/crm-rules";
+import { openDay, PARTNER_STAGES, planImport, planPartners, POLICY_KINDS, TOUCHES } from "@/lib/crm-rules";
 import { addFollowUp, addPartners, addPolicy, deletePolicy, finishFollowUp, importClients, logTouch, moveFollowUp, setDoNotCall, setPartnerDoNotCall, setPolicyHandled, setReferredBy } from "@/lib/crm";
 import { addDays, today } from "@/lib/septic-dates";
 
@@ -67,7 +67,7 @@ export async function addFollowUpAction(f: FormData) {
 export async function followUpAction(f: FormData) {
   await crmAgent();
   const fid = id.parse(f.get("followUpId"));
-  if (f.get("do") === "week") await moveFollowUp(fid, addDays(today(new Date(), getConfig().agency.timezone), 7));
+  if (f.get("do") === "week") await moveFollowUp(fid, openDay(addDays(today(new Date(), getConfig().agency.timezone), 7), getConfig().openDays));
   else await finishFollowUp(fid);
   refresh();
 }

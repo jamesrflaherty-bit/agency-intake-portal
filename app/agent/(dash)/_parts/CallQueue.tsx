@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PhoneIcon } from "@/components/SiteChrome";
 import { leadAsk, waitingSince, waitTime, type Wait } from "@/lib/call-queue";
 import { SOURCE_LABELS, statusLabel, type Lead } from "@/lib/leads";
+import { getConfig } from "@/config";
 import { formatPhone } from "@/lib/format";
 import { updateStatusAction } from "../actions";
 
@@ -24,12 +25,13 @@ export function CallQueue({ queue, now, products }: { queue: Lead[]; now: Date; 
     );
   }
   const rest = queue.length - SHOWN;
+  const crm = getConfig().features.crm, H = crm ? "h2" : "h1";
   return (
-    <section>
-      <h1 className="title-2">
+    <section id="waiting" className="scroll-mt-6">
+      <H className="title-2">
         {queue.length === 1 ? "1 person is waiting to hear from you" : `${queue.length} people are waiting to hear from you`}
-      </h1>
-      <p className="mt-2 text-lg text-soft">The first business to call back usually wins the customer. Start at the top.</p>
+      </H>
+      <p className="mt-2 text-lg text-soft">The first {crm ? "agent" : "business"} to call back usually wins the {crm ? "client" : "customer"}. Start at the top.</p>
       <ol className="mt-8 divide-y divide-line border-y border-line">
         {queue.slice(0, SHOWN).map((l, i) => <Row key={l.id} l={l} first={i === 0} now={now} products={products} />)}
       </ol>
@@ -53,11 +55,11 @@ function Row({ l, first, now, products }: { l: Lead; first: boolean; now: Date; 
     <li className="grid grid-cols-[5.5rem_1fr] md:grid-cols-[8rem_1fr_auto]">
       <p className={`flex items-baseline gap-1.5 pt-5 leading-none ${LEVEL[w.level]}`}>
         <span className="sr-only">Waiting </span>
-        <span className={`font-[480] tracking-[-0.045em] ${!first ? "text-3xl" : w.amount.length > 2 ? "text-4xl md:text-5xl" : "text-5xl"}`}>{w.amount}</span>
+        <span className={`figure ${!first ? "text-3xl" : w.amount.length > 2 ? "text-4xl md:text-5xl" : "text-5xl"}`}>{w.amount}</span>
         {w.unit && <span className="text-base">{w.unit}</span>}
       </p>
       <div className="min-w-0 py-5">
-        <Link href={`/agent/leads/${l.id}`} className={`underline-offset-4 hover:underline ${first ? "text-3xl font-display tracking-tight" : "text-xl font-strong tracking-[-0.015em]"}`}>
+        <Link href={`/agent/leads/${l.id}`} className={`underline-offset-4 hover:underline ${first ? "lead-name" : "text-xl font-strong tracking-[-0.015em]"}`}>
           {l.firstName} {l.lastName}
         </Link>
         <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-base text-soft">

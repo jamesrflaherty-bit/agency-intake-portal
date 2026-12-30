@@ -84,7 +84,7 @@ export function readKind(v: string): PolicyKind | null {
   const s = v.toLowerCase();
   if (!s) return null;
   if (/annuit|myga|spia/.test(s)) return "annuity";
-  if (/term/.test(s)) return "term";
+  if (/term|return of premium|\brop\b/.test(s)) return "term";
   if (/final|burial/.test(s)) return "final_expense";
   if (/whole|universal|permanent|\bul\b|\biul\b|\bwl\b/.test(s)) return "permanent";
   return "other";
@@ -183,4 +183,40 @@ export function planPartners(text: string): PartnerRow[] {
       return { name: g(r, c.name, 160), kind: g(r, c.kind, 80), city: g(r, c.city, 80), phone: digits.length === 10 ? digits : "", website: /^https?:\/\//i.test(site) ? site : "", why: g(r, c.why, 400) };
     })
     .filter((p) => p.name);
+}
+
+// ---------- finding leads ----------
+
+const LIFE: PolicyKind[] = ["term", "permanent", "final_expense"];
+export const GAPS = ["life_no_annuity", "annuity_no_life", "nothing_on_file"] as const;
+export type Gap = (typeof GAPS)[number];
+
+/** What a client doesn't have with this agent yet. It only knows what has been entered. */
+export function clientGap(kinds: PolicyKind[]): Gap | null {
+  if (!kinds.length) return "nothing_on_file";
+  const life = kinds.some((k) => LIFE.includes(k)), annuity = kinds.includes("annuity");
+  return life && !annuity ? "life_no_annuity" : annuity && !life ? "annuity_no_life" : null;
+}
+
+/** Someone asked about it, or has a reminder set, so they leave the list for a while. */
+export const ASKED_DAYS = 180;
+
+/** Local businesses that meet people right when they need life insurance or an annuity. `search` is what to look up on a map. */
+export const PARTNER_KINDS = [
+  { id: "accountant", label: "Accountants", kind: "Accountant", search: "accountant CPA", why: "They see savings, CDs coming due and new retirees at tax time.", ask: "When a client asks where to put money they can't afford to lose, who do you send them to?" },
+  { id: "attorney", label: "Estate and elder law attorneys", kind: "Estate attorney", search: "estate planning elder law attorney", why: "Wills, trusts and probate turn up missing life insurance and money that needs a home.", ask: "When a will shows there isn't enough coverage, who do your clients call?" },
+  { id: "funeral", label: "Funeral homes", kind: "Funeral home", search: "funeral home", why: "Families ask about paying for a funeral ahead of time, and about the payout they just received.", ask: "Do families ever ask you how to set money aside for this?" },
+  { id: "agency", label: "Home and auto insurance agencies", kind: "Home and auto insurance agency", search: "home auto insurance agency", why: "Many don't write life insurance or annuities, and their clients ask anyway.", ask: "Who handles life insurance and annuities when your clients ask?" },
+  { id: "hr", label: "Payroll and HR companies", kind: "Payroll and HR", search: "payroll HR company", why: "They know who is about to retire.", ask: "What do people ask you when they're about to retire?" },
+  { id: "home_loans", label: "Mortgage and real estate offices", kind: "Mortgage or real estate", search: "mortgage lender", why: "A new mortgage is the most common reason a family looks for term life.", ask: "Do your buyers ask how the house gets paid off if something happens?" },
+] as const;
+export const mapSearch = (what: string, town: string, state: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${what} near ${town}, ${state}`)}`;
+
+/** The day itself if the office is open then, otherwise the next open day. */
+export function openDay(iso: string, openDays: number[]): string {
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(iso, i);
+    if (openDays.includes(new Date(`${d}T12:00:00Z`).getUTCDay())) return d;
+  }
+  return iso;
 }

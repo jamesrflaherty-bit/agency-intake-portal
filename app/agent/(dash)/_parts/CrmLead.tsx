@@ -2,7 +2,8 @@ import Link from "next/link";
 import { usd } from "@/lib/format";
 import type { Lead } from "@/lib/leads";
 import type { FollowUp, Partner, Policy } from "@/lib/crm";
-import { keyDateText, POLICY_KINDS, POLICY_LABELS, worthACall } from "@/lib/crm-rules";
+import { getConfig } from "@/config";
+import { keyDateText, openDay, POLICY_KINDS, POLICY_LABELS, worthACall } from "@/lib/crm-rules";
 import { addDays, prettyDate } from "@/lib/septic-dates";
 import { addFollowUpAction, addPolicyAction, deletePolicyAction, doNotCallAction, handledPolicyAction, referredByAction } from "../crm-actions";
 import { FollowUps } from "./FollowUps";
@@ -70,7 +71,7 @@ export function LeadFollowUps({ lead, items, todayIso, error }: { lead: Lead; it
       {items.length > 0 && <div className="mb-5"><FollowUps items={items} todayIso={todayIso} showWho={false} /></div>}
       <form action={addFollowUpAction} className="space-y-3">
         <input type="hidden" name="leadId" value={lead.id} />
-        <label className="field-label">When<input type="date" name="due" required defaultValue={addDays(todayIso, 7)} min={todayIso} className="field-input mt-1 font-normal" /></label>
+        <label className="field-label">When<input type="date" name="due" required defaultValue={openDay(addDays(todayIso, 7), getConfig().openDays)} min={todayIso} className="field-input mt-1 font-normal" /></label>
         <label className="field-label">What<input name="title" maxLength={200} placeholder="Call about the renewal rate" className="field-input mt-1 font-normal" /></label>
         {error && <p role="alert" className="field-error">{error}</p>}
         <button className="btn-secondary">Remind me</button>
@@ -101,6 +102,29 @@ export function CallsAndReferral({ lead, partners }: { lead: Lead; partners: Par
           <button className="btn-secondary">Save</button>
         </form>
       ) : <p className="mt-5 text-base text-soft">Add <Link href="/agent/partners" className="link">referral partners</Link> to record who sent them.</p>}
+    </section>
+  );
+}
+
+/** Ohio's paperwork for life insurance and annuities, in the order it comes up. Checked against the state's rules in December 2026. */
+export function OhioSteps() {
+  const Rule = ({ n, children }: { n: string; children: string }) => <a className="link whitespace-nowrap" target="_blank" rel="noopener noreferrer" href={`https://codes.ohio.gov/ohio-administrative-code/rule-${n}`} aria-label={`${children}, opens in a new tab`}>{children}</a>;
+  return (
+    <section className="border-b border-line py-9">
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-6 [&::-webkit-details-marker]:hidden">
+          <h2 className="title-3">Ohio steps before you write it</h2>
+          <span className="link shrink-0 text-base"><span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span></span>
+        </summary>
+        <ol className="mt-4 max-w-prose list-decimal space-y-4 pl-6 text-base marker:text-soft">
+          <li><strong className="font-strong">Ask what they already have.</strong> You both sign whether they have any life insurance or annuities now. If they do, read them the replacement notice, both sign it, and leave them a copy. If they do replace one, they generally get 30 days to change their mind. <Rule n="3901-6-05">Rule 3901-6-05</Rule></li>
+          <li><strong className="font-strong">For an annuity, get their full picture first.</strong> Age, income, debts, savings, experience with money, and when they&apos;ll need it. Write down why this one fits them. <Rule n="3901-6-13">Rule 3901-6-13</Rule></li>
+          <li><strong className="font-strong">If they want one you didn&apos;t recommend,</strong> or won&apos;t answer the questions, have them sign the state&apos;s form that says so.</li>
+          <li><strong className="font-strong">Hand over the buyer&apos;s guide and disclosure</strong> by the time they apply. <Rule n="3901-6-14">Rule 3901-6-14</Rule></li>
+          <li><strong className="font-strong">If it&apos;s a fraternal company, say so.</strong> Buying makes them a member, and fraternals generally aren&apos;t covered by the state&apos;s guaranty association.</li>
+        </ol>
+        <p className="mt-4 max-w-prose text-base text-soft">A reminder, not legal advice. Use the insurance company&apos;s own forms, and don&apos;t put health or bank details in the notes here.</p>
+      </details>
     </section>
   );
 }

@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/brand/fonts/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        source: "/brand/jp-flaherty/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
+      },
+      {
         // Never cache anything that can contain PII.
         source: "/agent/:path*",
         headers: [{ key: "Cache-Control", value: "no-store" }],

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getConfig } from "@/config";
 import { requireAgent } from "@/lib/auth";
 import { listPartners, openFollowUps, type Partner } from "@/lib/crm";
-import { PARTNER_LABELS, PARTNER_STAGES, TOUCH_LABELS, TOUCHES, type PartnerStage } from "@/lib/crm-rules";
+import { openDay, PARTNER_LABELS, PARTNER_STAGES, TOUCH_LABELS, TOUCHES, type PartnerStage } from "@/lib/crm-rules";
 import { formatDate, formatPhone } from "@/lib/format";
 import { addDays, prettyDate, today } from "@/lib/septic-dates";
 import { PhoneIcon } from "@/components/SiteChrome";
@@ -99,7 +99,7 @@ function PartnerItem({ p, due, todayIso, tz }: { p: Partner; due?: string; today
           <label className="field-label">What you did<select name="how" className="field-input mt-1 font-normal">{TOUCHES.map((t) => <option key={t} value={t}>{TOUCH_LABELS[t]}</option>)}</select></label>
           <label className="field-label">Where it stands<select name="stage" defaultValue={p.stage === "to_contact" ? "contacted" : p.stage} className="field-input mt-1 font-normal">{PARTNER_STAGES.map((s) => <option key={s} value={s}>{PARTNER_LABELS[s]}</option>)}</select></label>
           <In name="contact" label="Who to ask for" defaultValue={p.contact} maxLength={120} />
-          <In name="next" label="Follow up on" type="date" defaultValue={addDays(todayIso, 14)} min={todayIso} />
+          <In name="next" label="Follow up on" type="date" defaultValue={openDay(addDays(todayIso, 14), getConfig().openDays)} min={todayIso} />
           <label className="field-label sm:col-span-2 lg:col-span-4">Notes<textarea name="body" maxLength={2000} className="field-input mt-1 min-h-20 font-normal" /></label>
           <div className="sm:col-span-2 lg:col-span-4"><button className="btn-secondary">Save</button></div>
         </form>

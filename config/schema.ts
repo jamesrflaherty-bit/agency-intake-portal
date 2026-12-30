@@ -67,7 +67,15 @@ export const clientConfigSchema = z.object({
      * Typeface for the public pages. "mona" is the standard one. "overpass" grew out of US highway
      * signs; "atkinson" was drawn for low-vision readers.
      */
-    font: z.enum(["mona", "overpass", "atkinson"]).optional(),
+    font: z.enum(["mona", "overpass", "atkinson", "hanken"]).optional(),
+    /** A separate typeface for headings and big numbers. "alike" is a quiet book serif. */
+    headingFont: z.enum(["alike"]).optional(),
+    /** The business's own neutrals, when it has a brand to match. Anything left out keeps the standard one. */
+    neutrals: z.object({ ink: hex, soft: hex, line: hex, page: hex, tint: hex, panel: hex }).partial().optional(),
+    /** Folder in public/ with the logo mark and app icons: mark.webp, icon-48/180/192/512.png, maskable-512.png. */
+    mark: z.string().startsWith("/").optional(),
+    /** Name under the app icon on a phone. Keep it under 14 letters. */
+    shortName: z.string().max(14).optional(),
   }),
   booking: z.object({
     /** Calendly / Cal.com / Google appointment page. */
@@ -85,6 +93,15 @@ export const clientConfigSchema = z.object({
   features: z
     .object({ insurance: z.boolean().default(true), estimator: z.boolean().default(false), septic: z.boolean().default(false), crm: z.boolean().default(false) })
     .default({ insurance: true, estimator: false, septic: false, crm: false }),
+  /**
+   * false: nobody can see anything without signing in. Every public page goes to the sign-in page, the
+   * public forms are closed, and search engines are told to stay away. Unsubscribe links keep working.
+   */
+  publicSite: z.boolean().default(true),
+  /** Days the office is open, Sunday = 0. Reminders land on one of these. */
+  openDays: z.array(z.number().int().min(0).max(6)).min(1).default([0, 1, 2, 3, 4, 5, 6]),
+  /** Towns to look for referral partners in, nearest first. */
+  towns: z.array(z.string()).default([]),
   /** Wording that differs by trade. "Client" reads oddly for a contractor, who'd say "Won". */
   labels: z
     .object({

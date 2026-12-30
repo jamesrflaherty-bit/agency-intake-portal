@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getConfig } from "@/config";
 import { requireAgent } from "@/lib/auth";
+import { crmMonth } from "@/lib/crm";
 import { usd } from "@/lib/format";
 import { SOURCE_LABELS, stageTotals, type LeadSource } from "@/lib/leads";
 import { monthlyNumbers, ownerEmail } from "@/lib/notify/owner";
@@ -23,14 +24,19 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const current = monthKey(new Date(), cfg.agency.timezone);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? "") ? sp.month! : current;
-  const [n, totals] = await Promise.all([monthlyNumbers(month, cfg), stageTotals()]);
+  const [n, totals, crm] = await Promise.all([monthlyNumbers(month, cfg), stageTotals(), cfg.features.crm ? crmMonth(month, cfg.agency.timezone) : null]);
   const [y, m] = month.split("-").map(Number);
   const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
   const most = Math.max(1, ...n.bySource.map((s) => s.n));
   const value = cfg.features.estimator && n.estimatedPipeline > 0;
 
-  const facts: { k: string; v: string; note?: string }[] = [
+  const facts: { k: string; v: string; note?: string }[] = crm ? [
+    { k: `Marked "${cfg.labels.won}"`, v: String(crm.won) },
+    { k: "Sent by a partner", v: String(crm.referred) },
+    { k: "Calls to partners", v: String(crm.calls) },
+    { k: "Visits to partners", v: String(crm.visits), note: crm.written ? `And ${crm.written} ${crm.written === 1 ? "email or letter" : "emails and letters"}` : undefined },
+  ] : [
     { k: `Marked "${cfg.labels.won}"`, v: String(n.won), note: n.wonValue ? `Worth ${usd(n.wonValue)}` : undefined },
     { k: "Follow-ups sent", v: String(n.messagesSent), note: "Emails and texts you didn't have to write" },
     ...(cfg.features.septic
@@ -52,12 +58,16 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           </nav>
         </div>
         <h1 className="title-1 mt-4 max-w-4xl">
-          {n.newLeads === 0
+          {crm
+            ? crm.added === 0 ? "Nobody new this month" : `${crm.added} new ${crm.added === 1 ? "person" : "people"}`
+            : n.newLeads === 0
             ? "No new leads this month"
             : `${n.newLeads} new ${n.newLeads === 1 ? "lead" : "leads"}${value ? `, worth about ${usd(n.estimatedPipeline)}` : ""}`}
         </h1>
         <p className="mt-4 max-w-prose text-lg text-soft">
-          {n.newLeads === 0
+          {crm
+            ? "People you added one at a time. Your imported client list isn't counted."
+            : n.newLeads === 0
             ? "Share your link on your website, your Google listing and your invoices to bring people in."
             : value
               ? "Brought in by your online tools. The value is the midpoint of the price ranges homeowners saw, not booked work."
@@ -65,7 +75,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </p>
       </section>
 
-      {n.bySource.length > 0 && (
+      {!crm && n.bySource.length > 0 && (
         <section>
           <h2 className="title-2">Where they came from</h2>
           <table className="mt-6 w-full max-w-3xl">
@@ -88,12 +98,12 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       )}
 
       <section>
-        <h2 className="title-2">What happened next</h2>
+        <h2 className="title-2">{crm ? "What you got done" : "What happened next"}</h2>
         <dl className="mt-7 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
           {facts.map((t) => (
             <div key={t.k} className="border-t border-line pt-4">
               <dt>{t.k}</dt>
-              <dd className="mt-1 text-5xl font-[480] tracking-[-0.045em]">{t.v}</dd>
+              <dd className="mt-1 text-5xl figure">{t.v}</dd>
               {t.note && <dd className="text-base text-soft">{t.note}</dd>}
             </div>
           ))}
@@ -101,13 +111,13 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       </section>
 
       <section>
-        <h2 className="title-2">Everyone in your pipeline today</h2>
+        <h2 className="title-2">{crm ? "Everyone in your book today" : "Everyone in your pipeline today"}</h2>
         <div className="mt-7"><Pipeline totals={totals} showValue={cfg.features.estimator} /></div>
       </section>
 
-      <p className="text-base text-soft">
+      {!crm && <p className="text-base text-soft">
         {cfg.ownerReport.monthly ? `This report is emailed to ${ownerEmail(cfg)} on the 1st of each month.` : "The monthly email is off."}
-      </p>
+      </p>}
     </div>
   );
 }
